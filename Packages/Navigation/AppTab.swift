@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Using an enum (instead of raw Ints as TabView tags) gives us exhaustive
 /// `switch`es: add a tab here and the compiler shows every place that needs updating.
-public enum AppTab: String, CaseIterable, Hashable, Identifiable {
+public nonisolated enum AppTab: String, CaseIterable, Hashable, Identifiable, Sendable {
     case home, search, library, stats, settings
 
     public var id: String { rawValue }

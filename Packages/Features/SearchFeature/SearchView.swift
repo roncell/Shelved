@@ -17,7 +17,9 @@ public struct SearchView: View {
     public var body: some View {
         content
             .navigationTitle("Search")
-            .searchable(text: $viewModel.query, prompt: Text("Title or name"))
+            // The default "Search" prompt: a longer one ("Title or name") is clipped
+            // by the system field at large text sizes. The empty state explains what to type.
+            .searchable(text: $viewModel.query)
             .searchScopes($viewModel.scope) {
                 ForEach(SearchScope.allCases) { scope in
                     Text(scope.title).tag(scope)

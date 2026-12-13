@@ -33,7 +33,7 @@ package struct CoverImage: View {
     private var placeholder: some View {
         ZStack {
             Rectangle().fill(.quaternary)
-            Image(systemName: placeholderSymbol).foregroundStyle(.secondary)
+            Image(systemName: placeholderSymbol).foregroundStyle(.secondaryText)
         }
     }
 }

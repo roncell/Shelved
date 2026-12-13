@@ -5,5 +5,20 @@
 	<!-- Filled from Secrets.xcconfig at build time; empty when it's missing. -->
 	<key>TMDBReadAccessToken</key>
 	<string>$(TMDB_READ_ACCESS_TOKEN)</string>
+	<!-- Only HTTPS (exempt encryption), so TestFlight/App Store uploads skip the export-compliance question. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- Deep links: shelved://item/openlibrary:work:OL893414W (see DeepLink). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.rohansubramaniam.Shelved</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>shelved</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

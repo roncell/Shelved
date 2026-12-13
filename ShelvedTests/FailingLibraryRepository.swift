@@ -17,8 +17,10 @@ final class FailingLibraryRepository: LibraryRepository {
     func shelves() throws -> [ShelfSummary] { throw error }
     func items(on shelf: ShelfID) throws -> [LibraryItem] { throw error }
     func item(for id: MediaID) throws -> LibraryItem? { throw error }
+    func allItems() throws -> [LibraryItem] { throw error }
     func save(_ media: MediaItem, to shelf: ShelfID) throws -> LibraryItem { throw error }
     func remove(_ id: MediaID) throws { throw error }
+    func restore(_ item: LibraryItem, to shelf: ShelfID) throws { throw error }
     func updateLog(_ log: ReadingLog, for id: MediaID) throws { throw error }
     func createShelf(named name: String) throws -> ShelfSummary { throw error }
     func deleteShelf(_ id: ShelfID) throws { throw error }

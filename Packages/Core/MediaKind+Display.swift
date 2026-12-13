@@ -3,6 +3,15 @@ import Foundation
 /// Wording that depends on what kind of thing it is. Lives with the domain
 /// type so every screen says "Directed by" or "Episode 3" the same way.
 extension MediaKind {
+    /// "Books", "Films", "Shows": for legends and filters.
+    public var pluralName: String {
+        switch self {
+        case .book: String(localized: "Books")
+        case .film: String(localized: "Films")
+        case .show: String(localized: "Shows")
+        }
+    }
+
     /// Header for the creators section: authors, directors, or show creators.
     public var creatorsHeading: String {
         switch self {

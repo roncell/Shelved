@@ -17,11 +17,15 @@ struct LibraryRepositoryContractTests {
 
         var testDescription: String { rawValue }
 
-        @MainActor func make(now: Date) throws -> any LibraryRepository {
+        @MainActor func make(now: @escaping () -> Date) throws -> any LibraryRepository {
             switch self {
-            case .swiftData: try SwiftDataLibraryRepository.inMemory(now: { now })
-            case .inMemory: InMemoryLibraryRepository(now: { now })
+            case .swiftData: try SwiftDataLibraryRepository.inMemory(now: now)
+            case .inMemory: InMemoryLibraryRepository(now: now)
             }
+        }
+
+        @MainActor func make(now: Date) throws -> any LibraryRepository {
+            try make(now: { now })
         }
     }
 
@@ -62,6 +66,36 @@ struct LibraryRepositoryContractTests {
         await #expect(throws: LibraryError.itemNotFound) {
             try await library.updateLog(ReadingLog(), for: dune.id)
         }
+    }
+
+    @Test(arguments: Implementation.allCases)
+    func allItemsNewestFirstAcrossShelves(_ implementation: Implementation) async throws {
+        var clock = now
+        let library = try implementation.make(now: { clock })
+        try await library.save(dune, to: shelf(.wantTo, in: library).id)
+        clock += 60
+        try await library.save(PreviewCatalog.film, to: shelf(.finished, in: library).id)
+
+        #expect(try await library.allItems().map(\.id) == [PreviewCatalog.film.id, dune.id])
+    }
+
+    /// Restoring writes what it's given: no "started" date appears just
+    /// because the item lands on In Progress.
+    @Test(arguments: Implementation.allCases)
+    func restoreKeepsDatesAndLogVerbatim(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        let addedAt = Date(timeIntervalSince1970: 1_600_000_000)
+        let log = ReadingLog(rating: Rating(stars: 3), review: "Kept", progress: 10)
+        let archived = LibraryItem(media: dune, shelfID: ShelfID(rawValue: UUID()), shelfName: "", log: log, addedAt: addedAt)
+
+        let inProgress = try await shelf(.inProgress, in: library)
+        try await library.restore(archived, to: inProgress.id)
+
+        let restored = try #require(try await library.item(for: dune.id))
+        #expect(restored.log == log)
+        #expect(restored.addedAt == addedAt)
+        #expect(restored.shelfID == inProgress.id)
+        #expect(restored.media == dune)
     }
 
     @Test(arguments: Implementation.allCases)

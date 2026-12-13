@@ -85,16 +85,16 @@ private struct DetailContent: View {
                             .font(.title2.bold())
                         if let year = detail.year {
                             Text(String(year))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                         if let runtime = detail.runtimeMinutes {
                             Text(Duration.seconds(runtime * 60), format: .units(allowed: [.hours, .minutes], width: .abbreviated))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                         if let seasons = detail.seasonCount {
                             // `inflect: true` picks "1 season" / "2 seasons" by grammar rules.
                             Text("^[\(seasons) season](inflect: true)")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                         ShelfMenu(
                             kind: detail.kind,
@@ -126,21 +126,31 @@ private struct DetailContent: View {
             }
 
             if !detail.creators.isEmpty {
-                Section(detail.kind.creatorsHeading) {
+                Section(heading: detail.kind.creatorsHeading) {
                     ForEach(detail.creators) { creator in
-                        Button(creator.name) { router.push(.creator(creator.id)) }
-                            .accessibilityHint(Text("Shows their other work"))
+                        Button {
+                            router.push(.creator(creator.id))
+                        } label: {
+                            // A Label, like the series row: the audit found a
+                            // text-only button here didn't fully follow Dynamic Type.
+                            Label(creator.name, systemImage: "person")
+                        }
+                        .accessibilityHint(Text("Shows their other work"))
                     }
                 }
             }
 
             if !detail.cast.isEmpty {
-                Section("Cast") {
+                Section(heading: "Cast") {
                     ForEach(detail.cast) { credit in
                         Button {
                             router.push(.creator(credit.id))
                         } label: {
-                            LabeledContent(credit.person.name, value: credit.character ?? "")
+                            LabeledContent {
+                                Text(credit.character ?? "").foregroundStyle(.secondaryText)
+                            } label: {
+                                Text(credit.person.name)
+                            }
                         }
                         .foregroundStyle(.primary)
                         .accessibilityHint(Text("Shows their other work"))
@@ -149,7 +159,7 @@ private struct DetailContent: View {
             }
 
             if let summary = detail.summary {
-                Section("About") {
+                Section(heading: "About") {
                     ExpandableText(summary)
                 }
             }
@@ -160,7 +170,7 @@ private struct DetailContent: View {
             tagSection("Time Period", detail.timePeriods)
 
             if !detail.links.isEmpty {
-                Section("Links") {
+                Section(heading: "Links") {
                     ForEach(detail.links, id: \.url) { link in
                         Link(link.title, destination: link.url)
                     }
@@ -173,9 +183,9 @@ private struct DetailContent: View {
     @ViewBuilder
     private func tagSection(_ title: LocalizedStringKey, _ values: [String]) -> some View {
         if !values.isEmpty {
-            Section(title) {
+            Section(heading: title) {
                 Text(values.formatted(.list(type: .and)))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

@@ -2,6 +2,8 @@ import Data
 import Foundation
 import Networking
 import Persistence
+import WidgetKit
+import WidgetSupport
 
 extension Dependencies {
     /// Passed by the UI tests (`ShelvedUITests`) to swap in offline fakes.
@@ -23,8 +25,22 @@ extension Dependencies {
         return Dependencies(
             catalog: CombinedCatalog(openLibrary: OpenLibraryCatalog(), tmdb: tmdb),
             series: WikidataSeriesCatalog(),
-            library: SwiftDataLibraryRepository.onDisk()
+            library: widgetSyncing(SwiftDataLibraryRepository.onDisk()),
+            // Covers (AsyncImage) and API responses go through URLSession.shared's cache.
+            clearCaches: { URLCache.shared.removeAllCachedResponses() }
         )
+    }
+
+    /// Wraps the library so the home screen widget follows it. Without the
+    /// App Group (e.g. a build with no entitlements) the library works as usual.
+    private static func widgetSyncing(_ library: any LibraryRepository) -> any LibraryRepository {
+        guard let store = WidgetSnapshotStore.appGroup() else { return library }
+        let syncing = WidgetSyncingLibraryRepository(
+            wrapping: library, store: store,
+            reloadWidgets: { WidgetCenter.shared.reloadAllTimelines() }
+        )
+        Task { await syncing.refreshWidget() }
+        return syncing
     }
 
     #if DEBUG

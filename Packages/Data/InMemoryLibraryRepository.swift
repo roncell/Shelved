@@ -23,7 +23,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
         var media: MediaItem
         var shelfID: ShelfID
         var log: ReadingLog
-        let addedAt: Date
+        var addedAt: Date
     }
 
     private var storedShelves: [StoredShelf]
@@ -55,6 +55,10 @@ public final class InMemoryLibraryRepository: LibraryRepository {
         entries[id].flatMap(item(from:))
     }
 
+    public func allItems() throws -> [LibraryItem] {
+        entries.values.sorted { $0.addedAt > $1.addedAt }.compactMap(item(from:))
+    }
+
     // MARK: - Writes
 
     @discardableResult
@@ -67,6 +71,11 @@ public final class InMemoryLibraryRepository: LibraryRepository {
         entries[media.id] = entry
         guard let item = item(from: entry) else { throw LibraryError.itemNotFound }
         return item
+    }
+
+    public func restore(_ item: LibraryItem, to shelfID: ShelfID) throws {
+        _ = try shelf(shelfID)
+        entries[item.id] = Entry(media: item.media, shelfID: shelfID, log: item.log, addedAt: item.addedAt)
     }
 
     public func remove(_ id: MediaID) throws {

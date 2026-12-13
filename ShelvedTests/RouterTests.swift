@@ -52,4 +52,16 @@ struct TabCoordinatorTests {
 
         #expect(coordinator.router(for: .search).depth == 1)
     }
+
+    @Test func openingALinkSelectsItsTabAndReplacesOnlyThatStack() {
+        let coordinator = TabCoordinator()
+        coordinator.router(for: .search).push(.itemDetail(.openLibraryWork("kept")))
+        coordinator.router(for: .home).push(.creator(.openLibraryAuthor("replaced")))
+
+        coordinator.open(DeepLink(tab: .home, routes: [.itemDetail(.tmdbFilm(1)), .creator(.tmdbPerson(2))]))
+
+        #expect(coordinator.selectedTab == .home)
+        #expect(coordinator.router(for: .home).depth == 2)
+        #expect(coordinator.router(for: .search).depth == 1)
+    }
 }

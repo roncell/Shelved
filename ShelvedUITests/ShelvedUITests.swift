@@ -48,14 +48,30 @@ final class ShelvedUITests: XCTestCase {
     func testRetappingTabPopsToRoot() {
         let app = launch()
 
-        // Home has a shortcut to Dune.
-        app.buttons["Dune"].tap()
+        app.tabBars.buttons["Search"].tap()
+        let searchField = app.searchFields.firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+        searchField.tap()
+        searchField.typeText("dune")
+        element(in: app, labelStartingWith: "Dune").tap()
         XCTAssertTrue(app.buttons["Add to Shelf"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Home"].tap()
+        app.tabBars.buttons["Search"].tap()
 
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Search"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Add to Shelf"].exists)
+    }
+
+    /// Phase 8: a shelved:// link opens the item on the Home tab.
+    @MainActor
+    func testDeepLinkOpensItem() throws {
+        let app = launch()
+        let url = try XCTUnwrap(URL(string: "shelved://item/openlibrary:work:OL893414W"))
+
+        app.open(url)
+
+        XCTAssertTrue(app.buttons["Add to Shelf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
     @MainActor
@@ -93,7 +109,123 @@ final class ShelvedUITests: XCTestCase {
         XCTAssertTrue(element(in: app, labelStartingWith: "Dune Messiah").exists)
     }
 
+    /// Phase 8 accessibility pass: Xcode's audit (contrast, Dynamic Type
+    /// clipping, labels, hit areas…) on every tab, with something saved so
+    /// the screens aren't just empty states.
+    @MainActor
+    func testScreensPassAccessibilityAudit() throws {
+        let app = launch()
+
+        // Save Dune to In Progress so Home, Library and Stats have content.
+        app.tabBars.buttons["Search"].tap()
+        let searchField = app.searchFields.firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+        searchField.tap()
+        searchField.typeText("dune")
+        element(in: app, labelStartingWith: "Dune").tap()
+        let addButton = app.buttons["Add to Shelf"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 5))
+        addButton.tap()
+        app.buttons["In Progress"].tap()
+        XCTAssertTrue(element(in: app, labelStartingWith: "In Progress").exists)
+        // Detail's list rows drew "may be clipped" reports that moved between
+        // rows from run to run, though a screenshot at the largest size shows
+        // nothing clipped. Only this screen skips clipping reports.
+        try audit(app, screen: "Detail", skippingClippingReports: true)
+
+        for tab in ["Home", "Search", "Library", "Stats", "Settings"] {
+            // Twice: the second tap pops to the tab's root (Search still has Dune pushed).
+            app.tabBars.buttons[tab].tap()
+            app.tabBars.buttons[tab].tap()
+            XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5))
+            try audit(app, screen: tab)
+        }
+    }
+
+    /// Backs up the audit skip above: rows on the detail screen must get
+    /// clearly taller at the largest accessibility text size.
+    @MainActor
+    func testDetailRowsGrowWithDynamicType() {
+        func rowHeights(textSize: String) -> [String: CGFloat] {
+            let app = XCUIApplication()
+            app.launchArguments = [Self.uiTestingArgument, "-UIPreferredContentSizeCategoryName", textSize]
+            app.launch()
+            defer { app.terminate() }
+            app.tabBars.buttons["Search"].tap()
+            let searchField = app.searchFields.firstMatch
+            XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+            searchField.tap()
+            searchField.typeText("dune")
+            element(in: app, labelStartingWith: "Dune").tap()
+            let addButton = app.buttons["Add to Shelf"]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 5))
+            addButton.tap()
+            app.buttons["In Progress"].tap()
+
+            var heights: [String: CGFloat] = [:]
+            for label in ["Edit", "Frank Herbert"] {
+                let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+                var swipes = 0
+                while !row.exists, swipes < 8 {   // big text pushes rows off screen
+                    app.swipeUp()
+                    swipes += 1
+                }
+                heights[label] = row.frame.height
+            }
+            return heights
+        }
+
+        let regular = rowHeights(textSize: "UICTContentSizeCategoryL")
+        let largest = rowHeights(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        for (label, height) in regular {
+            XCTAssertGreaterThan(largest[label] ?? 0, height * 1.5, "“\(label)” didn't grow with Dynamic Type")
+        }
+    }
+
     // MARK: - Helpers
+
+    @MainActor
+    private func isUnderBars(_ element: XCUIElement) -> Bool {
+        let app = XCUIApplication()
+        let bars = [app.tabBars.firstMatch, app.navigationBars.firstMatch].filter(\.exists).map(\.frame)
+        return bars.contains { $0.intersects(element.frame) }
+    }
+
+    /// Runs the audit and fails once per issue, naming the screen and the
+    /// element ("Contrast nearly passed" alone doesn't say where to look).
+    @MainActor
+    private func audit(_ app: XCUIApplication, screen: String, skippingClippingReports: Bool = false) throws {
+        try app.performAccessibilityAudit { issue in
+            // Text scrolled under the translucent navigation and tab bars is
+            // measured through their blur. Verified on the detail screen: the
+            // same issue moved with scroll position, and even the black
+            // summary text "failed" while it sat under the tab bar. So a
+            // contrast issue is skipped only when its element is unknown or
+            // overlaps a bar; contrast anywhere else, and every other kind
+            // of issue, still fails the test.
+            if issue.auditType == .contrast, issue.element.map(self.isUnderBars) ?? true {
+                return true
+            }
+            // "Dynamic Type partially unsupported" is reported for SwiftUI list
+            // text that does scale: rows measured 52 → 93 and 52 → 155 pt, and
+            // headers render several times larger at the largest size.
+            // `testDetailRowsGrowWithDynamicType` measures scaling instead.
+            if issue.auditType == .dynamicType, issue.compactDescription.localizedCaseInsensitiveContains("partially") {
+                return true
+            }
+            if skippingClippingReports, issue.auditType == .textClipped {
+                return true
+            }
+            let element = issue.element.map { "\($0.elementType) “\($0.label)”" } ?? "no element"
+            XCTFail("\(screen): \(issue.compactDescription): \(element). \(issue.detailedDescription)")
+            // Some issues come without an element; a screenshot shows where.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "\(screen) – \(issue.compactDescription)"
+            shot.lifetime = .keepAlways
+            self.add(shot)
+            return true   // reported above, with context
+        }
+    }
 
     @MainActor
     private func launch() -> XCUIApplication {

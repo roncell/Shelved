@@ -1,3 +1,4 @@
+import DesignSystem
 import HomeFeature
 import LibraryFeature
 import Navigation
@@ -8,6 +9,7 @@ import SwiftUI
 
 struct RootTabView: View {
     @State private var coordinator = TabCoordinator()
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     var body: some View {
         // A custom binding lets us see *every* tap, including a re-tap on the
@@ -22,6 +24,14 @@ struct RootTabView: View {
                 TabStack(tab: tab, router: coordinator.router(for: tab))
                     .tabItem { Label(tab.title, systemImage: tab.systemImage) }
                     .tag(tab)
+            }
+        }
+        .preferredColorScheme(appearance.colorScheme)
+        // shelved://… links from the widget, Safari, or another app.
+        // Unknown or malformed links are ignored rather than half-applied.
+        .onOpenURL { url in
+            if let link = DeepLink(url: url) {
+                coordinator.open(link)
             }
         }
     }
@@ -45,11 +55,11 @@ private struct TabStack: View {
     @ViewBuilder
     private var rootView: some View {
         switch tab {
-        case .home: HomeView()
+        case .home: HomeView(library: dependencies.library)
         case .search: SearchView(catalog: dependencies.catalog, series: dependencies.series)
         case .library: LibraryView(library: dependencies.library)
-        case .stats: StatsView()
-        case .settings: SettingsView()
+        case .stats: StatsView(library: dependencies.library)
+        case .settings: SettingsView(library: dependencies.library, clearCaches: dependencies.clearCaches)
         }
     }
 }

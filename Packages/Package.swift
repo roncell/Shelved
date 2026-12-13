@@ -33,6 +33,7 @@ let package = Package(
         .library(name: "ReviewFeature", targets: ["ReviewFeature"]),
         .library(name: "StatsFeature", targets: ["StatsFeature"]),
         .library(name: "SettingsFeature", targets: ["SettingsFeature"]),
+        .library(name: "WidgetSupport", targets: ["WidgetSupport"]),
     ],
     targets: [
         // Domain models and shared utilities. Depends on nothing.
@@ -51,8 +52,13 @@ let package = Package(
         // SwiftData models and the on-disk LibraryRepository.
         .target(name: "Persistence", dependencies: ["Core", "Data"], path: "Persistence"),
 
-        // Route, Router, tabs.
+        // Route, Router, tabs, deep links.
         .target(name: "Navigation", dependencies: ["Core"], path: "Navigation"),
+
+        // The snapshot the app writes for the home screen widget. Depends on
+        // nothing, so the widget extension stays small: it's the contract
+        // between two processes, not a view of the domain.
+        .target(name: "WidgetSupport", path: "WidgetSupport"),
 
         feature("HomeFeature"),
         feature("SearchFeature"),

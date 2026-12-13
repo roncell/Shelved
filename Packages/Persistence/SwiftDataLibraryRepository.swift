@@ -68,6 +68,11 @@ public final class SwiftDataLibraryRepository: LibraryRepository {
         try fetchEntry(id).flatMap(Self.item(from:))
     }
 
+    public func allItems() throws -> [LibraryItem] {
+        let descriptor = FetchDescriptor<LibraryEntry>(sortBy: [SortDescriptor(\.addedAt, order: .reverse)])
+        return try context.fetch(descriptor).compactMap(Self.item(from:))
+    }
+
     // MARK: - Writes
 
     @discardableResult
@@ -85,12 +90,7 @@ public final class SwiftDataLibraryRepository: LibraryRepository {
 
         // Refresh the snapshot every time: the title or cover may have
         // been corrected on Open Library since it was first saved.
-        entry.kindRaw = media.kind.rawValue
-        entry.title = media.title
-        entry.creatorKeys = media.creators.map(\.id.storageKey)
-        entry.creatorNames = media.creators.map(\.name)
-        entry.coverURL = media.coverURL
-        entry.year = media.year
+        Self.apply(media, to: entry)
 
         entry.shelf = shelf
         let system = shelf.systemKind.flatMap(SystemShelf.init(rawValue:))
@@ -99,6 +99,22 @@ public final class SwiftDataLibraryRepository: LibraryRepository {
         try context.save()
         guard let item = Self.item(from: entry) else { throw LibraryError.itemNotFound }
         return item
+    }
+
+    public func restore(_ item: LibraryItem, to shelfID: ShelfID) throws {
+        let shelf = try fetchShelf(shelfID)
+        let entry: LibraryEntry
+        if let existing = try fetchEntry(item.id) {
+            entry = existing
+        } else {
+            entry = LibraryEntry(mediaKey: item.id.storageKey)
+            context.insert(entry)
+        }
+        Self.apply(item.media, to: entry)
+        Self.apply(item.log, to: entry)
+        entry.addedAt = item.addedAt
+        entry.shelf = shelf
+        try context.save()
     }
 
     public func remove(_ id: MediaID) throws {
@@ -258,6 +274,15 @@ public final class SwiftDataLibraryRepository: LibraryRepository {
             startedAt: entry.startedAt,
             finishedAt: entry.finishedAt
         )
+    }
+
+    private static func apply(_ media: MediaItem, to entry: LibraryEntry) {
+        entry.kindRaw = media.kind.rawValue
+        entry.title = media.title
+        entry.creatorKeys = media.creators.map(\.id.storageKey)
+        entry.creatorNames = media.creators.map(\.name)
+        entry.coverURL = media.coverURL
+        entry.year = media.year
     }
 
     private static func apply(_ log: ReadingLog, to entry: LibraryEntry) {

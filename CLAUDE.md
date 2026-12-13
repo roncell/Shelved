@@ -139,11 +139,14 @@ Packages/                    # One local package (ShelvedKit), one target per fo
     TMDB/
     Wikidata/
   Persistence/               # SwiftData models, SwiftDataLibraryRepository
-  Navigation/                # Route, Router, AppTab, TabCoordinator
+  Navigation/                # Route, Router, AppTab, TabCoordinator, DeepLink
+  WidgetSupport/             # Snapshot file shared by the app and the widget (no dependencies)
   Features/
     HomeFeature/  SearchFeature/  DetailFeature/  CreatorFeature/  SeriesFeature/
     LibraryFeature/  ReviewFeature/  StatsFeature/  SettingsFeature/
 Scripts/check-module-imports.sh  # Enforces the dependency rules on every build
+ShelvedWidget/               # Widget extension (reads WidgetSupport's snapshot)
+Scripts/make-app-icon.swift  # Draws the app icon
 ShelvedTests/
 ShelvedUITests/
 ```
@@ -230,13 +233,13 @@ Goal: searching "game of thrones" offers the whole *A Song of Ice and Fire* seri
 - **Learn:** module boundaries, access control (`public`/`package`/`internal`), why big apps modularize
 
 ### Phase 8 — Stats, Home & polish
-- [ ] Stats screen with Swift Charts
-- [ ] Home dashboard
-- [ ] Deep links
-- [ ] Home screen widget (WidgetKit) showing current reads/watches
-- [ ] Settings: export/import library as JSON
-- [ ] Accessibility and Dynamic Type pass
-- [ ] Ship to TestFlight
+- [x] Stats screen with Swift Charts (finished per month, ratings, kinds, monthly streaks; genres deferred, see decision log)
+- [x] Home dashboard
+- [x] Deep links (`shelved://item/…`, see `DeepLink`)
+- [x] Home screen widget (WidgetKit) showing current reads/watches
+- [x] Settings: export/import library as JSON (plus appearance, clear cache, about)
+- [x] Accessibility and Dynamic Type pass (`testScreensPassAccessibilityAudit` audits every tab)
+- [ ] Ship to TestFlight: project is ready (icon, privacy manifest, encryption key); the upload needs your developer account, see `RELEASE.md`
 - **Learn:** app extensions, sharing code with a widget, release process
 
 ### Stretch goals
@@ -303,3 +306,16 @@ Record notable architecture decisions here as the project evolves.
 | 2026-11-14 | Networking exposes only the three catalogs (`public init()`); `HTTPClient`, DTOs and mappers stay internal | The app needs nothing else, and tests use `@testable import`. Public `init(client:)` would leak `HTTPClient` into the public API |
 | 2026-11-14 | `Core.LibraryItem` spelled out in three views | SwiftUI also declares `LibraryItem`. Inside the app target our type shadowed it; across modules the two imports tie |
 | 2026-11-14 | Strings in packages still resolve against the app's `Localizable.xcstrings` (main bundle); no per-package catalogs yet | English-only, so behavior is identical. Per-package catalogs mean passing `bundle: .module` to every `Text`; worth it when a second language arrives |
+| 2026-11-15 | `LibraryRepository` gains `allItems()` and `restore(_:to:)` | Home, Stats, export and the widget all summarize the whole library. `restore` writes an archived item verbatim (dates included) where `save` would stamp new ones |
+| 2026-11-15 | Stats logic in a pure `StatsCalculator`; streaks counted in months | Every rule is unit tested with a fixed calendar. Nobody finishes a book a day, so a daily streak would always read 0 |
+| 2026-11-15 | Genres left out of Stats for now | Saved entries don't store subjects; adding them means a new stored field and a snapshot of `MediaDetail` at save time. Revisit with the V2 curated shelves, which need genres too |
+| 2026-11-15 | `LibraryItemRow` moved to DesignSystem | Home and Library both show saved items, and features can't import each other |
+| 2026-11-15 | Deep links reuse storage keys and chain as `kind/key` pairs; content links open on Home, shelf links on Library | One ID format everywhere. Home is a tab the user isn't mid-way through; malformed links are ignored rather than half-applied |
+| 2026-11-15 | Export is a versioned `LibraryArchive` DTO in Data; import merges and never overwrites | A file format outlives app versions, so it's kept apart from domain types. Current notes beat an old backup; nothing is ever deleted by importing |
+| 2026-11-15 | Widget reads a JSON snapshot from an App Group folder; the app writes it through a `WidgetSyncingLibraryRepository` decorator | Sharing the SwiftData store across two processes means concurrent writers and migrations in both. The decorator keeps widget code out of screens and Persistence. No covers in the widget yet (they'd need downloading in the timeline provider) |
+| 2026-11-15 | `WidgetSupport` depends on nothing | It's the contract between two processes; the widget extension stays small and doesn't link the domain |
+| 2026-11-15 | Accessibility checked by `performAccessibilityAudit()` in a UI test over every tab | Repeatable, and catches contrast, clipping and missing labels on each run instead of once by eye |
+| 2026-11-15 | TestFlight prep done in the repo (icon, privacy manifest, `ITSAppUsesNonExemptEncryption`); upload steps in `RELEASE.md` | Signing and App Store Connect need the developer account, which only the owner has |
+| 2026-11-15 | Accent color is a teal matching the icon (#0B6374 light, #269898 dark); secondary text uses DesignSystem's `secondaryText` instead of `.secondary` | The audit flagged system blue (3.3:1 on a bordered button's fill) and `.secondary` gray as below WCAG AA. Dark teal is the best compromise between text on dark backgrounds (4.9:1) and white labels on filled buttons (3.5:1, enough for their large bold text) |
+| 2026-11-15 | The audit test skips contrast issues only when the element is unknown or overlaps the navigation/tab bar | Text under the translucent bars is measured through the blur: on the detail screen the issue moved with scroll position, and plain black text "failed" while under the tab bar. Everything else still fails the test |
+| 2026-11-15 | The audit skips "Dynamic Type partially unsupported" everywhere, and clipping reports on the detail screen only; `testDetailRowsGrowWithDynamicType` measures scaling instead | Those reports hit SwiftUI list text that does scale (rows 52 → 93 and 52 → 155 pt; headers several times larger at the largest size) and moved between rows from run to run. Real findings were fixed: rows now wrap at accessibility sizes, and the search prompt is the short system default because "Title or name" clipped |

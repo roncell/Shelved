@@ -65,7 +65,7 @@ public struct ReviewView: View {
                 Text(media.title).font(.headline)
             }
 
-            Section("Rating") {
+            Section(heading: "Rating") {
                 RatingPicker(rating: $viewModel.log.rating)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if viewModel.log.rating != nil {
@@ -77,7 +77,7 @@ public struct ReviewView: View {
 
             // Films are watched in one go: no progress to log.
             if media.kind == .show {
-                Section("Progress") {
+                Section(heading: "Progress") {
                     LabeledContent("Current episode") {
                         numberField("Episode", value: $viewModel.log.progress)
                     }
@@ -86,7 +86,7 @@ public struct ReviewView: View {
                     }
                 }
             } else if media.kind.tracksProgress {
-                Section("Progress") {
+                Section(heading: "Progress") {
                     LabeledContent("Current page") {
                         numberField("Page", value: $viewModel.log.progress)
                     }
@@ -96,12 +96,12 @@ public struct ReviewView: View {
                 }
             }
 
-            Section("Dates") {
+            Section(heading: "Dates") {
                 optionalDatePicker("Started", date: $viewModel.log.startedAt)
                 optionalDatePicker("Finished", date: $viewModel.log.finishedAt)
             }
 
-            Section("Review") {
+            Section(heading: "Review") {
                 TextEditor(text: $viewModel.log.review)
                     .frame(minHeight: 140)
                     .accessibilityLabel(Text("Review"))

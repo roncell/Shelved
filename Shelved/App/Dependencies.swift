@@ -20,10 +20,19 @@ final class Dependencies {
     let catalog: any MediaCatalog
     let series: any SeriesCatalog
     let library: any LibraryRepository
+    /// Settings → Clear Cache. A closure because what's cached is decided
+    /// here, where the concrete types are known.
+    let clearCaches: @MainActor () async -> Void
 
-    init(catalog: any MediaCatalog, series: any SeriesCatalog, library: any LibraryRepository) {
+    init(
+        catalog: any MediaCatalog,
+        series: any SeriesCatalog,
+        library: any LibraryRepository,
+        clearCaches: @escaping @MainActor () async -> Void = {}
+    ) {
         self.catalog = catalog
         self.series = series
         self.library = library
+        self.clearCaches = clearCaches
     }
 }

@@ -30,7 +30,7 @@ public final class Router {
         path.removeLast(path.count)
     }
 
-    /// Replaces the whole stack, e.g. when handling a deep link later.
+    /// Replaces the whole stack, e.g. to show a deep link.
     public func setStack(_ routes: [Route]) {
         var newPath = NavigationPath()
         for route in routes { newPath.append(route) }

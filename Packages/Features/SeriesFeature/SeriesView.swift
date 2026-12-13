@@ -73,12 +73,14 @@ public struct SeriesView: View {
                         }
                     }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        // Never present a list with holes as if it were complete.
-                        if !series.isNumberingComplete {
-                            Text("Some books may be missing: the numbering for this series has gaps.")
+                    SectionFooter {
+                        VStack(alignment: .leading, spacing: 4) {
+                            // Never present a list with holes as if it were complete.
+                            if !series.isNumberingComplete {
+                                Text("Some books may be missing: the numbering for this series has gaps.")
+                            }
+                            Text("Series order from Wikidata.")
                         }
-                        Text("Series order from Wikidata.")
                     }
                 }
             }
@@ -90,7 +92,7 @@ public struct SeriesView: View {
         HStack(spacing: 12) {
             Text(row.entry.position)
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
                 .frame(minWidth: 28)
             if let item {
                 MediaItemRow(item: item)
@@ -100,14 +102,14 @@ public struct SeriesView: View {
                         .font(.headline)
                     Text("Not in Open Library")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
             }
             Spacer(minLength: 0)
             if let shelfName = row.shelfName {
                 Text(shelfName)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
         }
         .foregroundStyle(.primary)

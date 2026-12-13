@@ -12,7 +12,7 @@ struct YourNotesSection: View {
     private var log: ReadingLog { item.log }
 
     var body: some View {
-        Section("Your Notes") {
+        Section(heading: "Your Notes") {
             if log.isEmpty {
                 Button("Rate, review, or add notes", systemImage: "square.and.pencil", action: onEdit)
             } else {
@@ -20,13 +20,13 @@ struct YourNotesSection: View {
                     RatingView(rating: log.rating, size: .body)
                 }
                 if let progress = item.media.kind.progressText(log.progress, total: log.progressTotal) {
-                    LabeledContent("Progress", value: progress)
+                    LabeledContent { Text(progress).foregroundStyle(.secondaryText) } label: { Text("Progress") }
                 }
                 if let startedAt = log.startedAt {
-                    LabeledContent("Started", value: startedAt, format: .dateTime.day().month().year())
+                    LabeledContent { dateText(startedAt) } label: { Text("Started") }
                 }
                 if let finishedAt = log.finishedAt {
-                    LabeledContent("Finished", value: finishedAt, format: .dateTime.day().month().year())
+                    LabeledContent { dateText(finishedAt) } label: { Text("Finished") }
                 }
                 if !log.review.isEmpty {
                     ExpandableText(log.review, collapsedLineLimit: 4)
@@ -34,6 +34,13 @@ struct YourNotesSection: View {
                 Button("Edit", systemImage: "square.and.pencil", action: onEdit)
             }
         }
+    }
+
+    /// Values in `secondaryText`, not LabeledContent's default gray, which
+    /// falls just short of WCAG contrast (found by the accessibility audit).
+    private func dateText(_ date: Date) -> some View {
+        Text(date, format: .dateTime.day().month().year())
+            .foregroundStyle(.secondaryText)
     }
 }
 

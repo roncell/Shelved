@@ -18,11 +18,11 @@ set -euo pipefail
 root="${SRCROOT:-$(cd "$(dirname "$0")/.." && pwd)}/Packages"
 
 features="HomeFeature SearchFeature DetailFeature CreatorFeature SeriesFeature LibraryFeature ReviewFeature StatsFeature SettingsFeature"
-ours=" Core DesignSystem Data Networking Persistence Navigation $features "
+ours=" Core DesignSystem Data Networking Persistence Navigation WidgetSupport $features "
 
 allowed() {
     case "$1" in
-        Core) echo "" ;;
+        Core | WidgetSupport) echo "" ;;
         DesignSystem | Data | Navigation) echo "Core" ;;
         Networking | Persistence) echo "Core Data" ;;
         *Feature) echo "Core DesignSystem Navigation Data" ;;

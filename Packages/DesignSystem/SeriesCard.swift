@@ -22,12 +22,12 @@ package struct SeriesCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Series")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                     Text(membership.seriesName)
                         .font(.headline)
                     Text("^[\(membership.entryCount) book](inflect: true)")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 Spacer(minLength: 0)
             }

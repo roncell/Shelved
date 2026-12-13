@@ -47,7 +47,7 @@ public struct CreatorView: View {
 
     @ViewBuilder
     private var worksSection: some View {
-        Section("Works") {
+        Section(heading: "Works") {
             switch viewModel.works {
             case .idle, .loading:
                 ProgressView()
@@ -56,7 +56,7 @@ public struct CreatorView: View {
             case .failed(let error):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(error.userMessage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                     Button("Try Again") {
                         Task { await viewModel.retryWorks() }
                     }
@@ -64,7 +64,7 @@ public struct CreatorView: View {
 
             case .loaded(let items) where items.isEmpty:
                 Text("No works found.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
 
             case .loaded(let items):
                 ForEach(items) { item in
@@ -99,14 +99,14 @@ private struct CreatorHeader: View {
                         .font(.title2.bold())
                     if let lifespan {
                         Text(lifespan)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
         }
 
         if let bio = creator.bio {
-            Section("About") {
+            Section(heading: "About") {
                 ExpandableText(bio)
             }
         }

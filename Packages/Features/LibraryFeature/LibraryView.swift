@@ -84,12 +84,14 @@ public struct LibraryView: View {
                         }
                     }
                 } header: {
-                    Text("My Shelves")
+                    SectionHeading(Text("My Shelves"))
                 } footer: {
-                    if viewModel.customShelves.isEmpty {
-                        Text("Tap + to make your own shelf, like “Book Club” or “Summer 2026”.")
-                    } else {
-                        Text("Deleting a shelf moves everything on it to Want to Read/Watch.")
+                    SectionFooter {
+                        if viewModel.customShelves.isEmpty {
+                            Text("Tap + to make your own shelf, like “Book Club” or “Summer 2026”.")
+                        } else {
+                            Text("Deleting a shelf moves everything on it to Want to Read/Watch.")
+                        }
                     }
                 }
             }

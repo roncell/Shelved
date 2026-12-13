@@ -20,6 +20,9 @@ public protocol LibraryRepository: AnyObject {
     func items(on shelf: ShelfID) async throws -> [LibraryItem]
     /// nil if the item isn't in the library.
     func item(for id: MediaID) async throws -> LibraryItem?
+    /// Everything saved, on every shelf, most recently added first.
+    /// For screens that summarize the whole library: Home, Stats, export.
+    func allItems() async throws -> [LibraryItem]
 
     /// Adds the item to a shelf, or moves it there if it's already saved.
     /// An item is on exactly one shelf at a time.
@@ -28,6 +31,10 @@ public protocol LibraryRepository: AnyObject {
     /// Removes the item and its rating, review, and progress. No-op if not saved.
     func remove(_ id: MediaID) async throws
     func updateLog(_ log: ReadingLog, for id: MediaID) async throws
+    /// Writes an item exactly as given (snapshot, log, date added) onto a
+    /// shelf, for importing a backup. Unlike `save`, no dates are filled in:
+    /// the archive already has the user's real ones. Replaces any existing entry.
+    func restore(_ item: LibraryItem, to shelf: ShelfID) async throws
 
     func createShelf(named name: String) async throws -> ShelfSummary
     /// Custom shelves only. Their items move to Want to Read rather than

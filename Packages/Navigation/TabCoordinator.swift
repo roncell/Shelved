@@ -22,6 +22,13 @@ public final class TabCoordinator {
         routers[tab] ?? Router()
     }
 
+    /// Shows a deep link: switches to its tab and replaces that tab's stack
+    /// with the link's screens. Other tabs keep their stacks.
+    public func open(_ link: DeepLink) {
+        selectedTab = link.tab
+        router(for: link.tab).setStack(link.routes)
+    }
+
     /// Called whenever the user taps a tab, including the one already selected.
     public func select(_ tab: AppTab) {
         if tab == selectedTab {

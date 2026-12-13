@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Routes carry IDs, never full model objects. That keeps them cheap to hash,
 /// easy to build from a deep link, and means each screen loads its own fresh data.
-public enum Route: Hashable, Sendable {
+public nonisolated enum Route: Hashable, Sendable {
     case itemDetail(MediaID)
     case creator(CreatorID)
     /// Every book in a series, in reading order.

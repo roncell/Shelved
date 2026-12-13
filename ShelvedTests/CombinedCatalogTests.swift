@@ -77,4 +77,27 @@ struct CombinedCatalogTests {
 
         #expect(try await catalog.detail(for: film.id) == filmDetail)
     }
+
+    /// Both sources share a page number, so a failure past page 1 must be an
+    /// error (the footer offers a retry) rather than a page silently skipped.
+    @Test func laterPageWithOneSourceFailingThrows() async {
+        let catalog = CombinedCatalog(
+            openLibrary: StubCatalog(pages: [2: SearchPage(items: [book2], hasMore: true)]),
+            tmdb: StubCatalog(error: URLError(.timedOut))
+        )
+        await #expect(throws: URLError.self) { try await catalog.search(query: "x", kind: nil, page: 2) }
+    }
+
+    /// A cancelled search must not come back as the half that finished.
+    @Test func cancelledSearchThrowsInsteadOfReturningPartialResults() async {
+        let catalog = CombinedCatalog(
+            openLibrary: StubCatalog(pages: [1: SearchPage(items: [book], hasMore: false)]),
+            tmdb: StubCatalog(pages: [1: SearchPage(items: [film], hasMore: false)])
+        )
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await catalog.search(query: "x", kind: nil, page: 1)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
 }

@@ -25,6 +25,10 @@ final class CreatorViewModel {
     private let catalog: any MediaCatalog
     private var nextPage = 1
 
+    /// For `LoadMoreFooter`: changes after every finished page request, even
+    /// one that added only duplicates, so the footer doesn't stall.
+    var pageTrigger: Int { nextPage }
+
     init(id: CreatorID, catalog: any MediaCatalog) {
         self.id = id
         self.catalog = catalog
@@ -86,6 +90,7 @@ final class CreatorViewModel {
 
         do {
             let page = try await catalog.works(by: id, page: nextPage)
+            guard !Task.isCancelled else { return }
             // Search results can repeat a work across pages; drop duplicates
             // so `ForEach` IDs stay unique (same rule as SearchViewModel).
             let existing = Set(current.map(\.id))

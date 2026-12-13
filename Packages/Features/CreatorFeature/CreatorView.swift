@@ -77,7 +77,7 @@ public struct CreatorView: View {
                     .accessibilityHint(Text("Opens details"))
                 }
                 if viewModel.hasMoreWorks {
-                    LoadMoreFooter(trigger: items.count, failed: viewModel.nextPageFailed) {
+                    LoadMoreFooter(trigger: viewModel.pageTrigger, failed: viewModel.nextPageFailed) {
                         await viewModel.loadNextPage()
                     }
                 }

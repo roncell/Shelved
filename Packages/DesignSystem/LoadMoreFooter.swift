@@ -6,8 +6,9 @@ import SwiftUI
 /// Shared by Search and the creator screen. It lives in DesignSystem, not in
 /// either feature, because features can't import each other.
 package struct LoadMoreFooter: View {
-    /// Changes whenever a page arrives (pass the item count). After a page
-    /// loads this row is often still on screen, so the task must re-fire.
+    /// Changes after every finished page request (pass the page counter, not
+    /// the item count). After a page loads this row is often still on screen,
+    /// so the task must re-fire, even when the page added nothing new.
     package let trigger: Int
     package let failed: Bool
     package let loadMore: @MainActor () async -> Void

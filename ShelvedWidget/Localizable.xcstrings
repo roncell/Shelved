@@ -1,0 +1,21 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "+%lld more" : {
+
+    },
+    "Move something to In Progress in Shelved." : {
+
+    },
+    "Nothing in progress" : {
+
+    },
+    "Reading & Watching" : {
+
+    },
+    "What you're in the middle of, and how far along you are." : {
+
+    }
+  },
+  "version" : "1.0"
+}

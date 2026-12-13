@@ -279,10 +279,13 @@ public final class SwiftDataLibraryRepository: LibraryRepository {
     private static func apply(_ media: MediaItem, to entry: LibraryEntry) {
         entry.kindRaw = media.kind.rawValue
         entry.title = media.title
-        entry.creatorKeys = media.creators.map(\.id.storageKey)
-        entry.creatorNames = media.creators.map(\.name)
-        entry.coverURL = media.coverURL
-        entry.year = media.year
+        // Keep saved details the new snapshot lacks (see `MediaItem.snapshot(over:)`).
+        if !media.creators.isEmpty {
+            entry.creatorKeys = media.creators.map(\.id.storageKey)
+            entry.creatorNames = media.creators.map(\.name)
+        }
+        entry.coverURL = media.coverURL ?? entry.coverURL
+        entry.year = media.year ?? entry.year
     }
 
     private static func apply(_ log: ReadingLog, to entry: LibraryEntry) {

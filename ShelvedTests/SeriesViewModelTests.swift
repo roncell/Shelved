@@ -66,7 +66,27 @@ struct SeriesViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.state.value == nil)
+        guard case .failed = viewModel.state else {
+            Issue.record("Expected .failed, got \(viewModel.state)")
+            return
+        }
         #expect(viewModel.rows.isEmpty)
+    }
+
+    /// Offline, the covers lookup fails and rows fall back to the series
+    /// source's raw IDs, which may be stale merged IDs. Those rows open, but
+    /// "Add all" must not save them: that could duplicate a saved book.
+    @Test func rowsWithoutCatalogConfirmationAreNotAdded() async throws {
+        let library = InMemoryLibraryRepository()
+        let viewModel = SeriesViewModel(
+            id: series.id, series: StubSeriesCatalog(seriesResult: series),
+            catalog: StubCatalog(error: URLError(.notConnectedToInternet)), library: library
+        )
+        await viewModel.load()
+
+        #expect(viewModel.rows[1].item != nil)
+        #expect(viewModel.unsavedCount == 0)
+        await viewModel.addAllToWantTo()
+        #expect(try library.allItems().isEmpty)
     }
 }

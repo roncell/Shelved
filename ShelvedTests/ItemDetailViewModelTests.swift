@@ -41,7 +41,10 @@ struct ItemDetailViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.state.value == nil)
+        guard case .failed = viewModel.state else {
+            Issue.record("Expected .failed, got \(viewModel.state)")
+            return
+        }
         #expect(!viewModel.isShowingSavedCopy)
     }
 
@@ -96,5 +99,39 @@ struct ItemDetailViewModelTests {
         #expect(viewModel.state.value?.title == "Dune")
         #expect(viewModel.seriesMembership == nil)
         #expect(viewModel.actionError == nil)
+    }
+
+    /// Opened by a stale (merged) ID: the catalog follows the redirect, and
+    /// the library is asked for the canonical ID the book was saved under.
+    @Test func savedStatusUsesTheCanonicalID() async throws {
+        let library = InMemoryLibraryRepository()
+        let wantTo = try #require(try library.shelves().first { $0.system == .wantTo })
+        try library.save(dune.item, to: wantTo.id)   // saved as OL893414W
+        let viewModel = ItemDetailViewModel(
+            id: .openLibraryWork("OL893415W"), catalog: StubCatalog(detail: dune),
+            series: StubSeriesCatalog(), library: library
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.libraryItem?.id == dune.id)
+    }
+
+    /// A series lookup that failed (or was cut short) is tried again when
+    /// the screen reappears, instead of hiding the row for good.
+    @Test func failedSeriesLookupIsRetriedOnReturn() async throws {
+        let membership = SeriesMembership(seriesID: .wikidata("Q6095696"), seriesName: "Dune",
+                                          position: "1", total: 6, entryCount: 6)
+        let viewModel = ItemDetailViewModel(
+            id: dune.id, catalog: StubCatalog(detail: dune),
+            series: FlakySeriesCatalog(failures: 1, then: membership),
+            library: InMemoryLibraryRepository()
+        )
+        await viewModel.loadIfNeeded()
+        #expect(viewModel.seriesMembership == nil)
+
+        await viewModel.loadIfNeeded()   // back from another screen
+
+        #expect(viewModel.seriesMembership == membership)
     }
 }

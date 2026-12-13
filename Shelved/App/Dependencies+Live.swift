@@ -10,24 +10,40 @@ extension Dependencies {
     static let uiTestingArgument = "-ui-testing"
 
     /// Picks the container for this launch.
-    static func forLaunch(arguments: [String] = ProcessInfo.processInfo.arguments) -> Dependencies {
+    static func forLaunch(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Dependencies {
         #if DEBUG
-        if arguments.contains(uiTestingArgument) { return uiTesting() }
+        // UI tests ask for fakes. Unit tests run inside the app as their host,
+        // so without this check every test run would open the real library
+        // on disk and rewrite the widget's snapshot.
+        if arguments.contains(uiTestingArgument) || environment[unitTestingEnvironmentKey] != nil {
+            return uiTesting()
+        }
         #endif
         return live()
     }
+
+    /// Set by XCTest in the process that hosts unit tests.
+    static let unitTestingEnvironmentKey = "XCTestConfigurationFilePath"
 
     /// The real thing: Open Library and TMDB over the network, the library on disk.
     /// Without a TMDB token, books still work and films/shows explain why they don't.
     static func live() -> Dependencies {
         let tmdb: any MediaCatalog = AppSecrets.tmdbReadAccessToken().map { TMDBCatalog(readAccessToken: $0) }
             ?? UnavailableCatalog(.notConfigured)
+        let series = WikidataSeriesCatalog()
         return Dependencies(
             catalog: CombinedCatalog(openLibrary: OpenLibraryCatalog(), tmdb: tmdb),
-            series: WikidataSeriesCatalog(),
+            series: series,
             library: widgetSyncing(SwiftDataLibraryRepository.onDisk()),
-            // Covers (AsyncImage) and API responses go through URLSession.shared's cache.
-            clearCaches: { URLCache.shared.removeAllCachedResponses() }
+            clearCaches: {
+                // Covers (AsyncImage) and API responses go through URLSession.shared's
+                // cache; series answers live in the catalog's own memory cache.
+                URLCache.shared.removeAllCachedResponses()
+                await series.clearCache()
+            }
         )
     }
 

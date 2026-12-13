@@ -19,17 +19,24 @@ final class WidgetSyncingLibraryRepository: LibraryRepository {
     private let store: WidgetSnapshotStore
     private let reloadWidgets: @MainActor () -> Void
     private let now: () -> Date
+    private let coalescingDelay: Duration
+    private var pendingRefresh: Task<Void, Never>?
 
+    /// - Parameter coalescingDelay: how long to wait for more writes before
+    ///   refreshing. An import restores items one by one; refreshing after
+    ///   each would re-read the whole library every time (quadratic). Tests pass `.zero`.
     init(
         wrapping base: any LibraryRepository,
         store: WidgetSnapshotStore,
         reloadWidgets: @escaping @MainActor () -> Void,
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        coalescingDelay: Duration = .milliseconds(300)
     ) {
         self.base = base
         self.store = store
         self.reloadWidgets = reloadWidgets
         self.now = now
+        self.coalescingDelay = coalescingDelay
     }
 
     // MARK: Reads pass straight through
@@ -44,23 +51,23 @@ final class WidgetSyncingLibraryRepository: LibraryRepository {
     @discardableResult
     func save(_ media: MediaItem, to shelf: ShelfID) async throws -> LibraryItem {
         let item = try await base.save(media, to: shelf)
-        await refreshWidget()
+        scheduleRefresh()
         return item
     }
 
     func remove(_ id: MediaID) async throws {
         try await base.remove(id)
-        await refreshWidget()
+        scheduleRefresh()
     }
 
     func updateLog(_ log: ReadingLog, for id: MediaID) async throws {
         try await base.updateLog(log, for: id)
-        await refreshWidget()
+        scheduleRefresh()
     }
 
     func restore(_ item: LibraryItem, to shelf: ShelfID) async throws {
         try await base.restore(item, to: shelf)
-        await refreshWidget()
+        scheduleRefresh()
     }
 
     func createShelf(named name: String) async throws -> ShelfSummary {
@@ -70,7 +77,24 @@ final class WidgetSyncingLibraryRepository: LibraryRepository {
 
     func deleteShelf(_ id: ShelfID) async throws {
         try await base.deleteShelf(id)
-        await refreshWidget()
+        scheduleRefresh()
+    }
+
+    /// Restarts a short timer on every write, so a burst of writes (an
+    /// import, "Add all") ends in one refresh.
+    private func scheduleRefresh() {
+        pendingRefresh?.cancel()
+        let delay = coalescingDelay
+        pendingRefresh = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.refreshWidget()
+        }
+    }
+
+    /// Waits for a scheduled refresh to finish. For tests.
+    func waitForPendingRefresh() async {
+        await pendingRefresh?.value
     }
 
     /// Also called at launch, so a fresh install (or an app update that

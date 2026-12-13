@@ -17,6 +17,8 @@ final class ItemDetailViewModel {
     /// "Book 1 of 6 · Dune". nil when not in a series, or the lookup failed.
     private(set) var seriesMembership: SeriesMembership?
     var actionError: String?
+    /// Whether the series lookup finished (with or without a series).
+    private var hasLookedUpSeries = false
 
     private let catalog: any MediaCatalog
     private let series: any SeriesCatalog
@@ -33,11 +35,21 @@ final class ItemDetailViewModel {
     /// *back* from the creator or review screen. The remote detail is kept;
     /// the library part is re-read, since the review screen may have changed it.
     func loadIfNeeded() async {
-        if case .loaded = state, !isShowingSavedCopy {
-            await refreshLibrary()
+        guard case .loaded = state else {
+            await load()
             return
         }
-        await load()
+        if isShowingSavedCopy {
+            // Offline copy on screen: try the network quietly, keeping the
+            // copy visible instead of flashing a spinner on every return.
+            if let fresh = try? await catalog.detail(for: id), !Task.isCancelled {
+                state = .loaded(fresh)
+                isShowingSavedCopy = false
+            }
+        }
+        await refreshLibrary()
+        // A lookup cut short last time (the user tapped away mid-request) gets another go.
+        if !hasLookedUpSeries { await loadSeries() }
     }
 
     func load() async {
@@ -68,7 +80,13 @@ final class ItemDetailViewModel {
     /// the loaded title and authors. Failure hides the row, nothing more.
     private func loadSeries() async {
         guard let detail = state.value, detail.kind == .book else { return }
-        seriesMembership = try? await series.membership(of: detail.item)
+        do {
+            seriesMembership = try await series.membership(of: detail.item)
+            hasLookedUpSeries = true
+        } catch {
+            // Cancelled: try again next appearance. Failed: no row this time,
+            // but a later appearance may succeed, so leave the flag unset too.
+        }
     }
 
     func addToShelf(_ shelfID: ShelfID) async {
@@ -96,9 +114,15 @@ final class ItemDetailViewModel {
         // Look up by the loaded detail's ID: the catalog may have followed a
         // redirect, and saved items always use the canonical ID.
         let currentID = state.value?.id ?? id
+        // Read separately, so one failing doesn't leave the other stale.
+        do {
+            libraryItem = try await library.item(for: currentID)
+        } catch {
+            libraryItem = nil
+            actionError = error.userMessage
+        }
         do {
             shelves = try await library.shelves()
-            libraryItem = try await library.item(for: currentID)
         } catch {
             actionError = error.userMessage
         }

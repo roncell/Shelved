@@ -16,9 +16,12 @@ nonisolated struct TMDBListItem: Decodable, Sendable {
     let posterPath: String?
     let popularity: Double?
     let genreIDs: [Int]?
+    /// Combined credits can include adult titles, which search excludes
+    /// with `include_adult=false`; this lets works filter them too.
+    let adult: Bool?
 
     nonisolated enum CodingKeys: String, CodingKey {
-        case id, title, name, popularity
+        case id, title, name, popularity, adult
         case mediaType = "media_type"
         case releaseDate = "release_date"
         case firstAirDate = "first_air_date"

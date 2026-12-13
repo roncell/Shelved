@@ -165,4 +165,47 @@ struct SearchViewModelTests {
 
         #expect(viewModel.seriesSuggestion == nil)
     }
+
+    /// A page of nothing but duplicates still moves the footer's trigger,
+    /// so it asks for the next page instead of spinning forever.
+    @Test func duplicateOnlyPageStillAdvancesTheFooter() async {
+        let catalog = StubCatalog(pages: [
+            1: SearchPage(items: [item("A"), item("B")], hasMore: true),
+            2: SearchPage(items: [item("A")], hasMore: true),
+        ])
+        let viewModel = SearchViewModel(catalog: catalog, series: StubSeriesCatalog(), debounce: .zero)
+        viewModel.query = "dune"
+        await viewModel.searchChanged()
+        let before = viewModel.pageTrigger
+
+        await viewModel.loadNextPage()
+
+        #expect(viewModel.state.value?.count == 2)
+        #expect(viewModel.pageTrigger != before)
+    }
+
+    /// "dune" → "" → "dune" while page 2 of the first search is in flight:
+    /// the query text matches again, but that page belongs to an older search.
+    @Test func stalePageFromAnEarlierSearchIsIgnored() async throws {
+        let gated = GatedCatalog(StubCatalog(pages: [
+            1: SearchPage(items: [item("A"), item("B")], hasMore: true),
+            2: SearchPage(items: [item("C")], hasMore: false),
+        ]), gatedPages: [2])
+        let viewModel = SearchViewModel(catalog: gated, series: StubSeriesCatalog(), debounce: .zero)
+        viewModel.query = "dune"
+        await viewModel.searchChanged()
+
+        let oldPage = Task { await viewModel.loadNextPage() }
+        while !(await gated.isWaiting(page: 2)) { await Task.yield() }
+
+        viewModel.query = ""
+        await viewModel.searchChanged()
+        viewModel.query = "dune"
+        await viewModel.searchChanged()
+        await gated.release(page: 2)
+        await oldPage.value
+
+        #expect(viewModel.state.value?.map(\.title) == ["A", "B"])
+        #expect(!viewModel.isLoadingNextPage)   // the new search's footer isn't blocked
+    }
 }

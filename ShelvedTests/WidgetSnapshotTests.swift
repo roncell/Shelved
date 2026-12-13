@@ -60,24 +60,53 @@ struct WidgetSnapshotTests {
         let store = try temporaryStore()
         var reloads = 0
         let base = InMemoryLibraryRepository()
-        let library = WidgetSyncingLibraryRepository(wrapping: base, store: store, reloadWidgets: { reloads += 1 })
+        let library = WidgetSyncingLibraryRepository(
+            wrapping: base, store: store, reloadWidgets: { reloads += 1 }, coalescingDelay: .zero
+        )
         let shelves = try base.shelves()
         let inProgress = try #require(shelves.first { $0.system == .inProgress })
         let wantTo = try #require(shelves.first { $0.system == .wantTo })
 
         try await library.save(PreviewCatalog.items[1], to: wantTo.id)   // not in progress: widget unchanged…
+        await library.waitForPendingRefresh()
         #expect(store.read()?.items == [])                               // …but the first write still happens
         let afterFirst = reloads
 
         try await library.save(PreviewCatalog.items[0], to: inProgress.id)
+        await library.waitForPendingRefresh()
         #expect(store.read()?.items.map(\.title) == ["Dune"])
         #expect(reloads == afterFirst + 1)
 
         try await library.save(PreviewCatalog.items[1], to: wantTo.id)   // re-save elsewhere: no change
+        await library.waitForPendingRefresh()
         #expect(reloads == afterFirst + 1)
 
         try await library.remove(PreviewCatalog.items[0].id)
+        await library.waitForPendingRefresh()
         #expect(store.read()?.items == [])
         #expect(reloads == afterFirst + 2)
+    }
+
+    /// An import restores items one by one. Refreshing after each would
+    /// re-read the whole library every time; a burst ends in one refresh.
+    @Test func aBurstOfWritesRefreshesOnce() async throws {
+        let store = try temporaryStore()
+        var reloads = 0
+        let base = InMemoryLibraryRepository()
+        let library = WidgetSyncingLibraryRepository(
+            wrapping: base, store: store, reloadWidgets: { reloads += 1 }, coalescingDelay: .milliseconds(50)
+        )
+        let inProgress = try #require(try base.shelves().first { $0.system == .inProgress })
+
+        for number in 1...20 {
+            let item = MediaItem(id: .openLibraryWork("OL\(number)W"), kind: .book, title: "\(number)",
+                                 creators: [], coverURL: nil, year: nil)
+            let archived = LibraryItem(media: item, shelfID: inProgress.id, shelfName: "", log: ReadingLog(), addedAt: .now)
+            try await library.restore(archived, to: inProgress.id)
+        }
+        await library.waitForPendingRefresh()
+
+        #expect(reloads == 1)
+        #expect(store.read()?.items.count == WidgetSnapshotBuilder.maxItems)
     }
 }

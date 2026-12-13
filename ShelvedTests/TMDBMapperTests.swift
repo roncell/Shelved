@@ -93,6 +93,48 @@ struct TMDBMapperTests {
         #expect(works.map(\.title) == ["Big Film", "Small Film"])
     }
 
+    /// A show's cast comes from aggregate_credits (every season); an actor
+    /// with several roles shows the one with the most episodes.
+    @Test func showCastSpansAllSeasons() throws {
+        let show = try decode(TMDBShow.self, """
+            {"id": 1399, "name": "Game of Thrones",
+             "aggregate_credits": {"cast": [
+               {"id": 22970, "name": "Peter Dinklage", "order": 1,
+                "roles": [{"character": "Tyrion Lannister", "episode_count": 67}]},
+               {"id": 48, "name": "Sean Bean", "order": 0,
+                "roles": [{"character": "Eddard Stark", "episode_count": 9},
+                          {"character": "Ned (voice)", "episode_count": 1}]}]}}
+            """)
+
+        let detail = TMDBMapper.detail(from: show)
+
+        #expect(detail.cast.map(\.person.name) == ["Sean Bean", "Peter Dinklage"])
+        #expect(detail.cast.first?.character == "Eddard Stark")
+    }
+
+    @Test func worksDropAdultTitles() throws {
+        let credits = try decode(TMDBCombinedCredits.self, """
+            {"cast": [
+               {"id": 1, "media_type": "movie", "title": "Film", "popularity": 2, "adult": false},
+               {"id": 2, "media_type": "movie", "title": "Adult Film", "popularity": 9, "adult": true}]}
+            """)
+
+        #expect(TMDBMapper.works(from: credits).map(\.title) == ["Film"])
+    }
+
+    /// The query items are what make TMDB send casts and hide adult results;
+    /// without them, decoding still succeeds and the gaps would go unnoticed.
+    @Test func endpointsAskForWhatTheMapperNeeds() throws {
+        func items(_ url: URL) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [])
+                .map { ($0.name, $0.value ?? "") })
+        }
+        #expect(items(try TMDBAPI.movie(id: 1).makeURL())["append_to_response"] == "credits")
+        #expect(items(try TMDBAPI.show(id: 1).makeURL())["append_to_response"] == "aggregate_credits")
+        let search = items(try TMDBAPI.searchMulti(query: "dune", page: 2).makeURL())
+        #expect(search == ["query": "dune", "page": "2", "include_adult": "false"])
+    }
+
     @Test func personDatesAndEmptyBio() throws {
         let person = try decode(TMDBPerson.self, """
             {"id": 137427, "name": "Denis Villeneuve", "biography": "", "birthday": "1967-10-03", "deathday": null}

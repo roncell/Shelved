@@ -31,7 +31,7 @@ nonisolated enum WidgetSnapshotBuilder {
             progress: item.media.kind.progressText(log.progress, total: log.progressTotal),
             fraction: item.media.kind.tracksProgress ? fraction : nil,
             symbol: symbol(for: item.media.kind),
-            url: DeepLink(tab: .home, routes: [.itemDetail(item.id)]).url
+            url: DeepLink(routes: [.itemDetail(item.id)]).url
         )
     }
 

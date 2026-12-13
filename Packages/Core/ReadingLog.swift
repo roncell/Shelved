@@ -31,16 +31,25 @@ public nonisolated struct ReadingLog: Hashable, Sendable {
     }
 
     /// Fills in dates the user would otherwise have to enter by hand:
-    /// starting a book sets "started", finishing it sets "finished".
-    /// Dates the user already set are never overwritten.
+    /// starting sets "started", finishing sets "finished".
+    ///
+    /// A finish date belongs to the Finished shelf. Leaving it for another
+    /// built-in shelf clears the date, so an accidental tap on Finished
+    /// doesn't linger in Stats, and moving a finished item back to In
+    /// Progress starts it again (a re-read) with a fresh start date. Without
+    /// that, "finished before started" would block saving the log. Custom
+    /// shelves (`nil`) leave dates alone: people file finished books there.
     public func movedTo(_ shelf: SystemShelf?, at date: Date) -> ReadingLog {
         var log = self
         switch shelf {
         case .inProgress:
-            log.startedAt = startedAt ?? date
+            log.startedAt = finishedAt == nil ? (startedAt ?? date) : date
+            log.finishedAt = nil
         case .finished:
             log.finishedAt = finishedAt ?? date
-        case .wantTo, nil:
+        case .wantTo:
+            log.finishedAt = nil
+        case nil:
             break
         }
         return log
@@ -49,6 +58,12 @@ public nonisolated struct ReadingLog: Hashable, Sendable {
     /// Problems that should block saving, in display order.
     public var validationErrors: [String] {
         var errors: [String] = []
+        if let progress, progress < 0 {
+            errors.append(String(localized: "Progress can't be negative."))
+        }
+        if let progressTotal, progressTotal < 1 {
+            errors.append(String(localized: "The total must be at least 1."))
+        }
         if let progress, let progressTotal, progress > progressTotal {
             errors.append(String(localized: "Current page is past the last page."))
         }

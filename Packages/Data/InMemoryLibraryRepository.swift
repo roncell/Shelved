@@ -65,7 +65,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
     public func save(_ media: MediaItem, to shelfID: ShelfID) throws -> LibraryItem {
         let shelf = try shelf(shelfID)
         var entry = entries[media.id] ?? Entry(media: media, shelfID: shelfID, log: ReadingLog(), addedAt: now())
-        entry.media = media
+        entry.media = media.snapshot(over: entry.media)
         entry.shelfID = shelfID
         entry.log = entry.log.movedTo(shelf.system, at: now())
         entries[media.id] = entry
@@ -75,7 +75,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
 
     public func restore(_ item: LibraryItem, to shelfID: ShelfID) throws {
         _ = try shelf(shelfID)
-        entries[item.id] = Entry(media: item.media, shelfID: shelfID, log: item.log, addedAt: item.addedAt)
+        entries[item.id] = Entry(media: item.media, shelfID: shelfID, log: Self.trimmed(item.log), addedAt: item.addedAt)
     }
 
     public func remove(_ id: MediaID) throws {
@@ -84,9 +84,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
 
     public func updateLog(_ log: ReadingLog, for id: MediaID) throws {
         guard entries[id] != nil else { throw LibraryError.itemNotFound }
-        var trimmed = log
-        trimmed.review = log.review.trimmingCharacters(in: .whitespacesAndNewlines)
-        entries[id]?.log = trimmed
+        entries[id]?.log = Self.trimmed(log)
     }
 
     public func createShelf(named rawName: String) throws -> ShelfSummary {
@@ -115,6 +113,13 @@ public final class InMemoryLibraryRepository: LibraryRepository {
     }
 
     // MARK: - Helpers
+
+    /// Same rule as the SwiftData store: surrounding whitespace isn't kept.
+    private static func trimmed(_ log: ReadingLog) -> ReadingLog {
+        var trimmed = log
+        trimmed.review = log.review.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed
+    }
 
     private func shelf(_ id: ShelfID) throws -> StoredShelf {
         guard let shelf = storedShelves.first(where: { $0.id == id }) else { throw LibraryError.shelfNotFound }

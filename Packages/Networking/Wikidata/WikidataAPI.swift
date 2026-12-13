@@ -62,9 +62,11 @@ nonisolated enum WikidataAPI {
 
     /// Makes free text (a title) safe inside a "quoted" SPARQL string.
     static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "\\", with: "\\\\")
+        // Control characters (\r, \t…) aren't allowed raw inside a SPARQL
+        // string; a title containing one would be a syntax error.
+        String(text.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : Character($0) })
+            .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: " ")
     }
 
     private static func sparql(_ query: String) -> Endpoint<WikidataResponse> {

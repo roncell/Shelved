@@ -86,7 +86,10 @@ struct LibraryRepositoryContractTests {
         let library = try implementation.make(now: now)
         let addedAt = Date(timeIntervalSince1970: 1_600_000_000)
         let log = ReadingLog(rating: Rating(stars: 3), review: "Kept", progress: 10)
-        let archived = LibraryItem(media: dune, shelfID: ShelfID(rawValue: UUID()), shelfName: "", log: log, addedAt: addedAt)
+        // Padded: both stores trim reviews, on restore as on edit.
+        var padded = log
+        padded.review = "  Kept \n"
+        let archived = LibraryItem(media: dune, shelfID: ShelfID(rawValue: UUID()), shelfName: "", log: padded, addedAt: addedAt)
 
         let inProgress = try await shelf(.inProgress, in: library)
         try await library.restore(archived, to: inProgress.id)
@@ -96,6 +99,40 @@ struct LibraryRepositoryContractTests {
         #expect(restored.addedAt == addedAt)
         #expect(restored.shelfID == inProgress.id)
         #expect(restored.media == dune)
+    }
+
+    /// Re-saving from a screen with less data (no year, no cover) keeps
+    /// what the library already had.
+    @Test(arguments: Implementation.allCases)
+    func resavingKeepsDetailsTheNewSnapshotLacks(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        let full = MediaItem(id: dune.id, kind: .book, title: "Dune", creators: dune.creators,
+                             coverURL: URL(string: "https://covers.openlibrary.org/b/id/1-M.jpg"), year: 1965)
+        try await library.save(full, to: shelf(.wantTo, in: library).id)
+        let sparse = MediaItem(id: dune.id, kind: .book, title: "Dune", creators: [], coverURL: nil, year: nil)
+
+        let saved = try await library.save(sparse, to: shelf(.inProgress, in: library).id)
+
+        #expect(saved.media == full)
+    }
+
+    @Test(arguments: Implementation.allCases)
+    func movingOffFinishedClearsTheFinishDate(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        try await library.save(dune, to: shelf(.finished, in: library).id)
+
+        let moved = try await library.save(dune, to: shelf(.wantTo, in: library).id)
+
+        #expect(moved.log.finishedAt == nil)
+    }
+
+    @Test(arguments: Implementation.allCases)
+    func savingToAMissingShelfChangesNothing(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        await #expect(throws: LibraryError.shelfNotFound) {
+            try await library.save(dune, to: ShelfID(rawValue: UUID()))
+        }
+        #expect(try await library.allItems().isEmpty)
     }
 
     @Test(arguments: Implementation.allCases)

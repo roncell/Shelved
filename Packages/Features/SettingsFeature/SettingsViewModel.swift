@@ -18,19 +18,24 @@ final class SettingsViewModel {
     private let library: any LibraryRepository
     private let clearCaches: @MainActor () async -> Void
     private let now: () -> Date
+    private let timeZone: TimeZone
 
     init(
         library: any LibraryRepository,
         clearCaches: @escaping @MainActor () async -> Void,
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        timeZone: TimeZone = .current
     ) {
         self.library = library
         self.clearCaches = clearCaches
         self.now = now
+        self.timeZone = timeZone
     }
 
     var exportFilename: String {
-        "Shelved Library \(now().formatted(.iso8601.year().month().day()))"
+        // Local time zone: the ISO 8601 style defaults to UTC, which would
+        // date an evening export tomorrow for anyone west of Greenwich.
+        "Shelved Library \(now().formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()))"
     }
 
     func prepareExport() async {

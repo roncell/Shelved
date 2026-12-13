@@ -37,10 +37,11 @@ nonisolated enum TMDBAPI {
         ])
     }
 
-    /// GET /3/tv/95396?append_to_response=credits
+    /// GET /3/tv/95396?append_to_response=aggregate_credits: the cast of
+    /// every season (plain `credits` would only list the latest one).
     static func show(id: Int) -> Endpoint<TMDBShow> {
         Endpoint(host: host, path: "/3/tv/\(id)", queryItems: [
-            URLQueryItem(name: "append_to_response", value: "credits"),
+            URLQueryItem(name: "append_to_response", value: "aggregate_credits"),
         ])
     }
 

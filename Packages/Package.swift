@@ -4,9 +4,11 @@ import PackageDescription
 /// Every module except the app shell, in one local package.
 ///
 /// One manifest, many targets: the whole dependency graph is readable in
-/// this file, and each target can only `import` what it lists below
-/// (Xcode builds modules explicitly, so an undeclared import fails to
-/// compile). The rules from CLAUDE.md, enforced here:
+/// this file. It *declares* the graph but Xcode doesn't enforce it: all
+/// package modules share one build folder, so an undeclared `import` still
+/// compiles. `Scripts/check-module-imports.sh` (the ModuleRules target)
+/// enforces the same rules on every build; keep the two in sync. The rules
+/// from CLAUDE.md:
 /// - Features depend on Core, DesignSystem, Navigation and Data (protocols).
 /// - Features never depend on each other, Networking, or Persistence.
 /// - Only the app target sees every module, and wires concrete types.

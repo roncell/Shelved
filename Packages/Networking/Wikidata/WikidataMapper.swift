@@ -17,7 +17,12 @@ nonisolated enum WikidataMapper {
 
     static func candidates(from response: WikidataResponse) -> [Candidate] {
         var seen = Set<SeriesID>()
-        return response.rows.compactMap { row -> Candidate? in
+        // Lowest Q-number first: SPARQL rows come in no particular order, and
+        // the catalog only compares the first few, so the choice must be stable.
+        let rows = response.rows.sorted { lhs, rhs in
+            (lhs["series"].flatMap(qNumber(fromURI:)) ?? .max) < (rhs["series"].flatMap(qNumber(fromURI:)) ?? .max)
+        }
+        return rows.compactMap { row -> Candidate? in
             guard let qid = row["series"].flatMap(qid(fromURI:)),
                   let position = row["ord"].flatMap(cleanPosition),
                   let name = row["seriesLabel"], !isBareQID(name)
@@ -50,7 +55,8 @@ nonisolated enum WikidataMapper {
 
         // One book per position. Prefer one we can open, then one with a
         // real title, then the lowest Q-number (usually the original work).
-        let byPosition = Dictionary(grouping: books, by: \.value.position)
+        // By numeric value: "1" and "1.0" are the same place in the series.
+        let byPosition = Dictionary(grouping: books, by: \.value.sortKey)
         let entries = byPosition.values.compactMap { group -> SeriesEntry? in
             let best = group.min { lhs, rhs in
                 rank(lhs.value.workID, lhs.value.title, lhs.key) < rank(rhs.value.workID, rhs.value.title, rhs.key)
@@ -75,6 +81,10 @@ nonisolated enum WikidataMapper {
     }
 
     /// Positions must be numbers ("1", "0.5"). Text like "prequel" can't be ordered.
+    private static func qNumber(fromURI uri: String) -> Int? {
+        qid(fromURI: uri).flatMap { Int($0.dropFirst()) }
+    }
+
     private static func cleanPosition(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard let value = Double(trimmed), value >= 0 else { return nil }
@@ -86,7 +96,6 @@ nonisolated enum WikidataMapper {
     }
 
     private static func rank(_ workID: String?, _ title: String, _ bookURI: String) -> (Int, Int, Int) {
-        let qNumber = qid(fromURI: bookURI).flatMap { Int($0.dropFirst()) } ?? .max
-        return (workID == nil ? 1 : 0, isBareQID(title) ? 1 : 0, qNumber)
+        (workID == nil ? 1 : 0, isBareQID(title) ? 1 : 0, qNumber(fromURI: bookURI) ?? .max)
     }
 }

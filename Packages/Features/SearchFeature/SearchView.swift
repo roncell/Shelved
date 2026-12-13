@@ -77,7 +77,7 @@ public struct SearchView: View {
                     .accessibilityHint(Text("Opens details"))
                 }
                 if viewModel.hasMorePages {
-                    LoadMoreFooter(trigger: items.count, failed: viewModel.nextPageFailed) {
+                    LoadMoreFooter(trigger: viewModel.pageTrigger, failed: viewModel.nextPageFailed) {
                         await viewModel.loadNextPage()
                     }
                 }

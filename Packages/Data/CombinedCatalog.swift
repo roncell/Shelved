@@ -40,11 +40,22 @@ public nonisolated struct CombinedCatalog: MediaCatalog {
             return collected.sorted { $0.0 < $1.0 }.map(\.1)
         }
 
+        // A cancelled search is cancelled, not "one source failed": returning
+        // the half that finished would be stored as the real results.
+        try Task.checkCancellation()
+
         // One source failing (offline TMDB, no token) shouldn't hide the
-        // other's results. Only when *every* source failed is it an error.
+        // other's results on the first page. Only when *every* source failed
+        // is it an error. From page 2 on, any failure is an error: both
+        // sources share one page number, so skipping a failed source's page
+        // would lose it for good. Throwing keeps the ViewModel's "Load More"
+        // retry on the same page.
         let pages = results.compactMap { try? $0.get() }
-        if pages.isEmpty, let firstFailure = results.first, case .failure(let error) = firstFailure {
-            throw error
+        let firstFailure = results.lazy.compactMap { result -> (any Error)? in
+            if case .failure(let error) = result { error } else { nil }
+        }.first
+        if let firstFailure, pages.isEmpty || page > 1 {
+            throw firstFailure
         }
         return SearchPage(
             items: Self.interleave(pages.map(\.items)),

@@ -98,4 +98,18 @@ struct LibraryArchiverTests {
             #expect(json.contains(key), "Missing \(key)")
         }
     }
+
+    /// A custom shelf named like a built-in one (e.g. an export from a
+    /// device in another language) lands on that built-in shelf.
+    @Test func customShelfNamedLikeABuiltInOneMapsToIt() async throws {
+        var archive = try await LibraryArchiver.archive(of: try await populatedLibrary())
+        let index = try #require(archive.items.firstIndex { $0.shelf.system == nil })
+        archive.items[index].shelf = .init(system: nil, name: "Finished")
+        let target = InMemoryLibraryRepository()
+
+        _ = try await LibraryArchiver.restore(archive, into: target)
+
+        let finished = try #require(try target.shelves().first { $0.system == .finished })
+        #expect(try target.items(on: finished.id).contains { $0.id.storageKey == archive.items[index].key })
+    }
 }

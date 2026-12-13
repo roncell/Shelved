@@ -10,12 +10,21 @@ package struct ExpandableText: View {
     private let text: String
     private let collapsedLineLimit: Int
     @State private var isExpanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private static let toggleThreshold = 280
+    /// Roughly how many characters fit on one line of a list row at the
+    /// default text size. The toggle appears once the text could overflow
+    /// the collapsed line limit (6 lines ≈ 270 characters).
+    private static let charactersPerLine = 45
 
     package init(_ text: String, collapsedLineLimit: Int = 6) {
         self.text = text
         self.collapsedLineLimit = collapsedLineLimit
+    }
+
+    private var toggleThreshold: Int {
+        let threshold = collapsedLineLimit * Self.charactersPerLine
+        return typeSize.isAccessibilitySize ? threshold / 4 : threshold
     }
 
     package var body: some View {
@@ -23,7 +32,9 @@ package struct ExpandableText: View {
             Text(text)
                 .lineLimit(isExpanded ? nil : collapsedLineLimit)
 
-            if text.count > Self.toggleThreshold {
+            // At accessibility sizes far fewer characters fill the line limit,
+            // so offer the toggle much sooner rather than cut text off with no way to expand.
+            if text.count > toggleThreshold {
                 Button(isExpanded ? "Show Less" : "Show More") {
                     withAnimation { isExpanded.toggle() }
                 }

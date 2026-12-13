@@ -71,4 +71,36 @@ struct WikidataSeriesCatalogTests {
         #expect(try await catalog.membership(of: film) == nil)
         #expect(await client.requestCount == 0)
     }
+
+    /// A failed series fetch isn't "not in a series": nothing is cached, and
+    /// the next lookup asks again (it used to remember nil until relaunch).
+    @Test func failedSeriesFetchIsNotCachedAsNoSeries() async throws {
+        let client = RecordingHTTPClient { url in
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "query" }?.value ?? ""
+            if query.contains("SELECT DISTINCT ?series") {
+                return sparqlJSON([["series": entity + "Q6095696", "seriesLabel": "Dune", "ord": "1"]])
+            }
+            return nil   // the series query fails
+        }
+        let catalog = WikidataSeriesCatalog(client: client)
+
+        await #expect(throws: (any Error).self) { try await catalog.membership(of: dune) }
+        let afterFirst = await client.requestCount
+        await #expect(throws: (any Error).self) { try await catalog.membership(of: dune) }
+
+        #expect(await client.requestCount > afterFirst)
+    }
+
+    @Test func clearCacheForgetsAnswers() async throws {
+        let client = duneClient()
+        let catalog = WikidataSeriesCatalog(client: client)
+        _ = try await catalog.membership(of: dune)
+        let afterFirst = await client.requestCount
+
+        await catalog.clearCache()
+        _ = try await catalog.membership(of: dune)
+
+        #expect(await client.requestCount > afterFirst)
+    }
 }

@@ -2,7 +2,7 @@ import Core
 import Data
 import Foundation
 
-/// GET /3/tv/{id}?append_to_response=credits
+/// GET /3/tv/{id}?append_to_response=aggregate_credits
 nonisolated struct TMDBShow: Decodable, Sendable {
     let id: Int
     let name: String?
@@ -14,10 +14,11 @@ nonisolated struct TMDBShow: Decodable, Sendable {
     let numberOfEpisodes: Int?
     let homepage: String?
     let createdBy: [TMDBPersonRef]?
-    let credits: TMDBCredits?
+    let aggregateCredits: TMDBAggregateCredits?
 
     nonisolated enum CodingKeys: String, CodingKey {
-        case id, name, overview, genres, homepage, credits
+        case id, name, overview, genres, homepage
+        case aggregateCredits = "aggregate_credits"
         case firstAirDate = "first_air_date"
         case posterPath = "poster_path"
         case numberOfSeasons = "number_of_seasons"

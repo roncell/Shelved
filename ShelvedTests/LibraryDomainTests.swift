@@ -41,6 +41,12 @@ struct StorageKeyTests {
         #expect(MediaID(storageKey: id.storageKey) == id)
     }
 
+    @Test func seriesKeysRoundTripAndRejectNonQIDs() {
+        #expect(SeriesID(storageKey: SeriesID.wikidata("Q45875").storageKey) == .wikidata("Q45875"))
+        #expect(SeriesID(storageKey: "wikidata:foo") == nil)
+        #expect(SeriesID(storageKey: "goodreads:Q1") == nil)
+    }
+
     @Test func tmdbKeysAreReadable() {
         #expect(MediaID.tmdbFilm(550).storageKey == "tmdb:film:550")
         #expect(CreatorID(storageKey: "tmdb:person:287") == .tmdbPerson(287))
@@ -75,11 +81,34 @@ struct ReadingLogTests {
     @Test func otherShelvesLeaveDatesAlone() {
         #expect(ReadingLog().movedTo(.wantTo, at: monday) == ReadingLog())
         #expect(ReadingLog().movedTo(nil, at: monday) == ReadingLog())
+        // Custom shelves keep a finish date: people file finished books there.
+        let finished = ReadingLog(startedAt: monday, finishedAt: friday)
+        #expect(finished.movedTo(nil, at: .now) == finished)
+    }
+
+    /// Tapping Finished by mistake and moving back mustn't leave the book
+    /// counted as finished in Stats.
+    @Test func leavingFinishedClearsTheFinishDate() {
+        let finished = ReadingLog(startedAt: monday, finishedAt: friday)
+        #expect(finished.movedTo(.wantTo, at: .now).finishedAt == nil)
+        #expect(finished.movedTo(.wantTo, at: .now).startedAt == monday)
+    }
+
+    /// A re-read starts again. Keeping the old finish date would put it
+    /// before the new start date, and that log could never be saved.
+    @Test func backToInProgressAfterFinishingStartsAgain() {
+        let later = Date(timeIntervalSince1970: 1_800_000_000)
+        let reread = ReadingLog(startedAt: monday, finishedAt: friday).movedTo(.inProgress, at: later)
+        #expect(reread.startedAt == later)
+        #expect(reread.finishedAt == nil)
+        #expect(reread.validationErrors.isEmpty)
     }
 
     @Test func validation() {
         #expect(ReadingLog(progress: 50, progressTotal: 100).validationErrors.isEmpty)
         #expect(ReadingLog(progress: 150, progressTotal: 100).validationErrors.count == 1)
         #expect(ReadingLog(startedAt: friday, finishedAt: monday).validationErrors.count == 1)
+        #expect(ReadingLog(progress: -5).validationErrors.count == 1)
+        #expect(ReadingLog(progressTotal: 0).validationErrors.count == 1)
     }
 }

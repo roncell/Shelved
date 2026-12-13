@@ -46,4 +46,16 @@ struct SettingsViewModelTests {
         #expect(cleared)
         #expect(viewModel.message != nil)
     }
+
+    /// 8 pm on 12 December in Toronto is already the 13th in UTC.
+    @Test func exportFilenameUsesTheLocalDate() throws {
+        let toronto = try #require(TimeZone(identifier: "America/Toronto"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = toronto
+        let evening = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 20)))
+        let viewModel = SettingsViewModel(library: InMemoryLibraryRepository(), clearCaches: {},
+                                          now: { evening }, timeZone: toronto)
+
+        #expect(viewModel.exportFilename == "Shelved Library 2026-12-12")
+    }
 }

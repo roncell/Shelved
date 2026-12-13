@@ -128,21 +128,23 @@ final class ShelvedUITests: XCTestCase {
         addButton.tap()
         app.buttons["In Progress"].tap()
         XCTAssertTrue(element(in: app, labelStartingWith: "In Progress").exists)
-        // Detail's list rows drew "may be clipped" reports that moved between
-        // rows from run to run, though a screenshot at the largest size shows
-        // nothing clipped. Only this screen skips clipping reports.
-        try audit(app, screen: "Detail", skippingClippingReports: true)
+        // Detail is the long scrolling screen where the false reports below
+        // were observed and checked (screenshot at the largest size, scroll
+        // experiments). The skips are limited to it, and to Stats for one kind.
+        try audit(app, screen: "Detail", known: [.contrastWithoutElement, .clipping])
 
         for tab in ["Home", "Search", "Library", "Stats", "Settings"] {
             // Twice: the second tap pops to the tab's root (Search still has Dune pushed).
             app.tabBars.buttons[tab].tap()
             app.tabBars.buttons[tab].tap()
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5))
-            try audit(app, screen: tab)
+            // Stats is the other long scrolling list: it intermittently drew the
+            // same element-less "contrast nearly passed" as Detail.
+            try audit(app, screen: tab, known: tab == "Stats" ? [.contrastWithoutElement] : [])
         }
     }
 
-    /// Backs up the audit skip above: rows on the detail screen must get
+    /// Backs up the audit skips above: Detail rows, a Stats header and a Settings footer must get
     /// clearly taller at the largest accessibility text size.
     @MainActor
     func testDetailRowsGrowWithDynamicType() {
@@ -163,7 +165,7 @@ final class ShelvedUITests: XCTestCase {
             app.buttons["In Progress"].tap()
 
             var heights: [String: CGFloat] = [:]
-            for label in ["Edit", "Frank Herbert"] {
+            func measure(_ label: String) {
                 let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
                 var swipes = 0
                 while !row.exists, swipes < 8 {   // big text pushes rows off screen
@@ -172,6 +174,14 @@ final class ShelvedUITests: XCTestCase {
                 }
                 heights[label] = row.frame.height
             }
+            // Rows on each screen type where the audit drew a "partially
+            // unsupported" report: Detail rows, a Stats header, a Settings footer.
+            measure("Edit")
+            measure("Frank Herbert")
+            app.tabBars.buttons["Stats"].tap()
+            measure("Library by kind")
+            app.tabBars.buttons["Settings"].tap()
+            measure("Frees space used by downloaded covers. Your library isn't affected.")
             return heights
         }
 
@@ -184,36 +194,55 @@ final class ShelvedUITests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Audit reports checked by hand and found false, per screen. See
+    /// `testScreensPassAccessibilityAudit` and the decision log.
+    enum KnownAuditIssue {
+        /// Contrast with no element attached: text under the translucent bars.
+        case contrastWithoutElement
+        /// "May be clipped" on list rows a screenshot shows aren't clipped.
+        case clipping
+    }
+
+    /// Content scrolled partly under a bar, measured through the blur. A
+    /// control *inside* a bar (tab items, toolbar buttons) doesn't count:
+    /// those are ours to get right.
     @MainActor
-    private func isUnderBars(_ element: XCUIElement) -> Bool {
+    private func isContentUnderBar(_ element: XCUIElement) -> Bool {
         let app = XCUIApplication()
         let bars = [app.tabBars.firstMatch, app.navigationBars.firstMatch].filter(\.exists).map(\.frame)
-        return bars.contains { $0.intersects(element.frame) }
+        return bars.contains { $0.intersects(element.frame) && !$0.contains(element.frame) }
     }
 
     /// Runs the audit and fails once per issue, naming the screen and the
     /// element ("Contrast nearly passed" alone doesn't say where to look).
     @MainActor
-    private func audit(_ app: XCUIApplication, screen: String, skippingClippingReports: Bool = false) throws {
+    private func audit(_ app: XCUIApplication, screen: String, known: Set<KnownAuditIssue>) throws {
         try app.performAccessibilityAudit { issue in
-            // Text scrolled under the translucent navigation and tab bars is
-            // measured through their blur. Verified on the detail screen: the
-            // same issue moved with scroll position, and even the black
-            // summary text "failed" while it sat under the tab bar. So a
-            // contrast issue is skipped only when its element is unknown or
-            // overlaps a bar; contrast anywhere else, and every other kind
-            // of issue, still fails the test.
-            if issue.auditType == .contrast, issue.element.map(self.isUnderBars) ?? true {
+            // The system keyboard (left up by an earlier search) isn't ours:
+            // e.g. its suggestion-bar cells have no descriptions.
+            let keyboard = app.keyboards.firstMatch
+            if let element = issue.element, keyboard.exists, keyboard.frame.intersects(element.frame) {
                 return true
             }
-            // "Dynamic Type partially unsupported" is reported for SwiftUI list
-            // text that does scale: rows measured 52 → 93 and 52 → 155 pt, and
-            // headers render several times larger at the largest size.
-            // `testDetailRowsGrowWithDynamicType` measures scaling instead.
-            if issue.auditType == .dynamicType, issue.compactDescription.localizedCaseInsensitiveContains("partially") {
+            // Text scrolled under the translucent bars is measured through
+            // their blur. Verified on Detail: the issue moved with scroll
+            // position, and plain black text "failed" under the tab bar.
+            if issue.auditType == .contrast {
+                if let element = issue.element {
+                    if self.isContentUnderBar(element) { return true }
+                } else if known.contains(.contrastWithoutElement) {
+                    return true
+                }
+            }
+            // Reported for SwiftUI list text that does scale (rows 52 → 93 and
+            // 52 → 155 pt). `testDetailRowsGrowWithDynamicType` measures instead.
+            // Seen on Detail, Stats and Settings, moving between runs, so it's
+            // skipped everywhere; the growth test measures a row on each.
+            if issue.auditType == .dynamicType,
+               issue.compactDescription.localizedCaseInsensitiveContains("partially") {
                 return true
             }
-            if skippingClippingReports, issue.auditType == .textClipped {
+            if known.contains(.clipping), issue.auditType == .textClipped {
                 return true
             }
             let element = issue.element.map { "\($0.elementType) “\($0.label)”" } ?? "no element"
@@ -230,7 +259,8 @@ final class ShelvedUITests: XCTestCase {
     @MainActor
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [Self.uiTestingArgument]
+        // English, whatever the simulator's language: tests find elements by their English labels.
+        app.launchArguments = [Self.uiTestingArgument, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }

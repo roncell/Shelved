@@ -40,6 +40,15 @@ final class SearchViewModel {
     private var activeQuery = ""
     private var activeScope: SearchScope = .all
     private var nextPage = 1
+    /// Bumped by every new search or reset. A response is only applied if
+    /// the generation hasn't moved while it was in flight. Comparing query
+    /// text instead would accept a stale page after "dune" → "" → "dune".
+    private var generation = 0
+
+    /// For `LoadMoreFooter`: changes after every page request that finishes,
+    /// even one that added nothing new (all duplicates), so the footer asks
+    /// again instead of spinning forever.
+    var pageTrigger: Int { nextPage }
 
     /// `debounce` is injectable so tests can pass `.zero` and run instantly.
     init(catalog: any MediaCatalog, series: any SeriesCatalog, debounce: Duration = .milliseconds(350)) {
@@ -92,14 +101,13 @@ final class SearchViewModel {
         nextPageFailed = false
         defer { isLoadingNextPage = false }
 
-        let queryAtStart = activeQuery
-        let scopeAtStart = activeScope
+        let generationAtStart = generation
         do {
-            let page = try await catalog.search(query: queryAtStart, kind: scopeAtStart.kind, page: nextPage)
+            let page = try await catalog.search(query: activeQuery, kind: activeScope.kind, page: nextPage)
 
-            // While we were waiting, the user may have started a new search.
-            // Appending this page now would mix results from two queries.
-            guard queryAtStart == activeQuery, scopeAtStart == activeScope else { return }
+            // While we were waiting, the user may have started a new search
+            // (appending would mix two queries), or the footer scrolled away.
+            guard generationAtStart == generation, !Task.isCancelled else { return }
 
             // Open Library occasionally repeats a work across pages. Duplicate
             // IDs confuse `ForEach`, so drop anything we already have.
@@ -112,31 +120,36 @@ final class SearchViewModel {
         } catch {
             // Keep the results already on screen. If this was a cancellation
             // (footer scrolled away), it will simply retry when it reappears.
-            if !Task.isCancelled { nextPageFailed = true }
+            if !Task.isCancelled, generationAtStart == generation { nextPageFailed = true }
         }
     }
 
     private func runSearch(_ text: String) async {
         let searchScope = scope
+        generation += 1
+        let searchGeneration = generation
         activeQuery = text
         activeScope = searchScope
         nextPage = 1
         hasMorePages = false
         nextPageFailed = false
+        isLoadingNextPage = false   // an older page request can't block this search's footer
         seriesSuggestion = nil
         state = .loading
 
         do {
             let page = try await catalog.search(query: text, kind: searchScope.kind, page: 1)
-            guard text == activeQuery, searchScope == activeScope else { return }
+            // Cancelled after the response arrived: don't store it. The state
+            // stays `.loading`, so reappearing runs this search again.
+            guard searchGeneration == generation, !Task.isCancelled else { return }
             state = .loaded(page.items)
             hasMorePages = page.hasMore
             nextPage = 2
-            await suggestSeries(for: page.items, query: text, scope: searchScope)
+            await suggestSeries(for: page.items, generation: searchGeneration)
         } catch {
             // Cancelled because a newer search took over or the view went away:
             // not an error worth showing.
-            guard !Task.isCancelled, text == activeQuery, searchScope == activeScope else { return }
+            guard !Task.isCancelled, searchGeneration == generation else { return }
             state = .failed(error)
         }
     }
@@ -144,14 +157,15 @@ final class SearchViewModel {
     /// Only the *top* book is checked: one extra request per search, and a
     /// series card for the 9th result would be noise. Failures just mean no
     /// card; series are a bonus, never a reason to show an error.
-    private func suggestSeries(for items: [MediaItem], query: String, scope: SearchScope) async {
+    private func suggestSeries(for items: [MediaItem], generation searchGeneration: Int) async {
         guard let topBook = items.prefix(3).first(where: { $0.kind == .book }) else { return }
         let membership = try? await series.membership(of: topBook)
-        guard query == activeQuery, scope == activeScope, !Task.isCancelled else { return }
+        guard searchGeneration == generation, !Task.isCancelled else { return }
         seriesSuggestion = membership
     }
 
     private func reset() {
+        generation += 1
         seriesSuggestion = nil
         activeQuery = ""
         nextPage = 1

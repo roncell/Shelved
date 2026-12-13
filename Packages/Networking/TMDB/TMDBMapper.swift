@@ -89,7 +89,7 @@ nonisolated enum TMDBMapper {
             subjects: (show.genres ?? []).map(\.name),
             places: [], characters: [], timePeriods: [],
             links: links,
-            cast: cast(from: show.credits),
+            cast: cast(from: show.aggregateCredits),
             seasonCount: show.numberOfSeasons,
             episodeCount: show.numberOfEpisodes
         )
@@ -111,7 +111,7 @@ nonisolated enum TMDBMapper {
     static func works(from credits: TMDBCombinedCredits) -> [MediaItem] {
         var seen = Set<MediaID>()
         return ((credits.cast ?? []) + (credits.crew ?? []))
-            .filter { appearanceGenres.isDisjoint(with: $0.genreIDs ?? []) }
+            .filter { appearanceGenres.isDisjoint(with: $0.genreIDs ?? []) && $0.adult != true }
             .sorted { ($0.popularity ?? 0) > ($1.popularity ?? 0) }
             .compactMap { item(from: $0) }
             .filter { seen.insert($0.id).inserted }
@@ -143,6 +143,23 @@ nonisolated enum TMDBMapper {
             .filter { seen.insert($0.id).inserted }
             .prefix(maxCast)
             .map { CastCredit(person: CreatorSummary(id: .tmdbPerson($0.id), name: $0.name), character: nonEmpty($0.character)) }
+    }
+
+    /// A show's cast across all seasons. An actor with several roles is
+    /// shown with the one they played in the most episodes.
+    private static func cast(from credits: TMDBAggregateCredits?) -> [CastCredit] {
+        var seen = Set<Int>()
+        return (credits?.cast ?? [])
+            .sorted { ($0.order ?? .max) < ($1.order ?? .max) }
+            .filter { seen.insert($0.id).inserted }
+            .prefix(maxCast)
+            .map { member in
+                let mainRole = (member.roles ?? []).max { ($0.episodeCount ?? 0) < ($1.episodeCount ?? 0) }
+                return CastCredit(
+                    person: CreatorSummary(id: .tmdbPerson(member.id), name: member.name),
+                    character: nonEmpty(mainRole?.character)
+                )
+            }
     }
 
     private static func unique(_ creators: [CreatorSummary]) -> [CreatorSummary] {

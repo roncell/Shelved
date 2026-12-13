@@ -132,6 +132,13 @@ public enum LibraryArchiver {
         }) {
             return match.id
         }
+        // A custom shelf named like a built-in one ("Finished", or "Terminado"
+        // exported on a Spanish device): that's where its items belong.
+        if let system = SystemShelf.allCases.first(where: { system in
+            system.allNames.contains { $0.localizedCaseInsensitiveCompare(shelf.name) == .orderedSame }
+        }), let match = existing.first(where: { $0.system == system }) {
+            return match.id
+        }
         do {
             return try await library.createShelf(named: shelf.name).id
         } catch LibraryError.duplicateShelfName, LibraryError.emptyShelfName {

@@ -12,6 +12,12 @@ nonisolated struct FakeHTTPClient: HTTPClient {
         guard let json = responses[endpoint.path] else {
             throw NetworkError.httpStatus(404)
         }
-        return try JSONDecoder().decode(Response.self, from: Data(json.utf8))
+        // Wrapped like `URLSessionHTTPClient` does, so catalogs are tested
+        // against the error types the real client throws.
+        do {
+            return try JSONDecoder().decode(Response.self, from: Data(json.utf8))
+        } catch {
+            throw NetworkError.decoding(error)
+        }
     }
 }

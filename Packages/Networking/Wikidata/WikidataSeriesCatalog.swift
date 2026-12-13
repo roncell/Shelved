@@ -40,12 +40,24 @@ public actor WikidataSeriesCatalog: SeriesCatalog {
         // universe" lists). Load each and keep the one with the most books
         // we can open: that's the reading-order list people mean.
         var best: (candidate: WikidataMapper.Candidate, series: Series)?
+        var failures = 0
         for candidate in candidates.prefix(3) {
-            guard let series = try? await series(candidate.seriesID, fallbackName: candidate.name) else { continue }
+            let series: Series
+            do {
+                series = try await self.series(candidate.seriesID, fallbackName: candidate.name)
+            } catch {
+                // Leaving the screen isn't an answer: rethrow so nothing is cached.
+                if Task.isCancelled { throw CancellationError() }
+                failures += 1
+                continue
+            }
             if best.map({ series.linkedWorkIDs.count > $0.series.linkedWorkIDs.count }) ?? true {
                 best = (candidate, series)
             }
         }
+        // Every candidate failed (timeout, rate limit): we don't know the
+        // answer, so say so instead of caching "not in a series".
+        if best == nil, failures > 0 { throw NetworkError.invalidResponse }
 
         let membership = best.map {
             SeriesMembership(
@@ -55,6 +67,13 @@ public actor WikidataSeriesCatalog: SeriesCatalog {
         }
         membershipCache[item.id] = .some(membership)
         return membership
+    }
+
+    /// Settings → Clear Cache. Series rarely change, but a wrong answer
+    /// shouldn't need an app restart to go away.
+    public func clearCache() {
+        seriesCache = [:]
+        membershipCache = [:]
     }
 
     public func series(_ id: SeriesID) async throws -> Series {

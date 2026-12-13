@@ -138,6 +138,12 @@ final class ShelvedUITests: XCTestCase {
             app.tabBars.buttons[tab].tap()
             app.tabBars.buttons[tab].tap()
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5))
+            // Search keeps the keyboard up from typing "dune". Submit, like a
+            // user would: with it up, rows behind it were measured against its
+            // translucent backdrop and its suggestion bar drew reports of its own.
+            if app.keyboards.firstMatch.exists {
+                app.typeText("\n")
+            }
             // Stats is the other long scrolling list: it intermittently drew the
             // same element-less "contrast nearly passed" as Detail.
             try audit(app, screen: tab, known: tab == "Stats" ? [.contrastWithoutElement] : [])

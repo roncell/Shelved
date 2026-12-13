@@ -135,6 +135,52 @@ struct SwiftDataLibraryRepositoryTests {
         #expect(try repository.shelves().count == SystemShelf.allCases.count)
     }
 
+    /// Stores from before fixed IDs gave each built-in shelf a random one.
+    @Test func systemShelfWithRandomIDGetsFixedID() throws {
+        let container = try ModelContainer(
+            for: Shelf.self, LibraryEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let old = Shelf(name: "", system: .wantTo, sortOrder: 0)
+        old.shelfID = UUID()
+        container.mainContext.insert(old)
+        let entry = LibraryEntry(mediaKey: dune.id.storageKey)
+        entry.title = dune.title
+        entry.shelf = old
+        container.mainContext.insert(entry)
+        try container.mainContext.save()
+
+        let repository = try SwiftDataLibraryRepository(container: container)
+
+        #expect(try shelf(.wantTo, in: repository).id == SystemShelf.wantTo.id)
+        #expect(try repository.item(for: dune.id)?.shelfID == SystemShelf.wantTo.id)
+    }
+
+    /// What V2 sync will produce: two devices each created Want to Read.
+    @Test func duplicateSystemShelvesMergeKeepingEveryItem() throws {
+        let container = try ModelContainer(
+            for: Shelf.self, LibraryEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let phone = Shelf(name: "", system: .wantTo, sortOrder: 0)
+        let tablet = Shelf(name: "", system: .wantTo, sortOrder: 0)
+        tablet.shelfID = UUID()
+        container.mainContext.insert(phone)
+        container.mainContext.insert(tablet)
+        for (key, shelf) in [("OL1W", phone), ("OL2W", tablet)] {
+            let entry = LibraryEntry(mediaKey: MediaID.openLibraryWork(key).storageKey)
+            entry.title = key
+            entry.shelf = shelf
+            container.mainContext.insert(entry)
+        }
+        try container.mainContext.save()
+
+        let repository = try SwiftDataLibraryRepository(container: container)
+
+        #expect(try repository.shelves().count == SystemShelf.allCases.count)
+        #expect(Set(try repository.items(on: SystemShelf.wantTo.id).map(\.media.title)) == ["OL1W", "OL2W"])
+    }
+
     @Test func systemShelvesCannotBeDeleted() throws {
         let repository = try makeRepository()
         let wantTo = try shelf(.wantTo, in: repository)

@@ -10,6 +10,8 @@ import SwiftUI
 struct RootTabView: View {
     @State private var coordinator = TabCoordinator()
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
+    @Environment(Dependencies.self) private var dependencies
+    @State private var isShowingTemporaryLibraryAlert = false
 
     var body: some View {
         // A custom binding lets us see *every* tap, including a re-tap on the
@@ -33,6 +35,14 @@ struct RootTabView: View {
             if let link = DeepLink(url: url) {
                 coordinator.open(link)
             }
+        }
+        // Once per launch. The app still works for searching, so it's a
+        // warning, not a blocking screen.
+        .onAppear { isShowingTemporaryLibraryAlert = dependencies.libraryIsTemporary }
+        .alert("Your library couldn't be opened", isPresented: $isShowingTemporaryLibraryAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your saved items are still on this iPhone, but this version of Shelved can't read them. Anything you add now won't be kept after you quit. Updating the app may fix this.")
         }
     }
 }
@@ -67,4 +77,9 @@ private struct TabStack: View {
 #Preview {
     RootTabView()
         .environment(Dependencies.preview())
+}
+
+#Preview("Library couldn't be opened") {
+    RootTabView()
+        .environment(Dependencies.preview(libraryIsTemporary: true))
 }

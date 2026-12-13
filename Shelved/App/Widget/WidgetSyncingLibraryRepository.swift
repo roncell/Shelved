@@ -45,6 +45,8 @@ final class WidgetSyncingLibraryRepository: LibraryRepository {
     func items(on shelf: ShelfID) async throws -> [LibraryItem] { try await base.items(on: shelf) }
     func item(for id: MediaID) async throws -> LibraryItem? { try await base.item(for: id) }
     func allItems() async throws -> [LibraryItem] { try await base.allItems() }
+    /// A lookup aid, invisible in the widget: no refresh.
+    func recordAlias(_ alias: MediaID, for id: MediaID) async throws { try await base.recordAlias(alias, for: id) }
 
     // MARK: Writes refresh the widget afterwards
 

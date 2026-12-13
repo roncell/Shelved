@@ -117,6 +117,26 @@ struct ItemDetailViewModelTests {
         #expect(viewModel.libraryItem?.id == dune.id)
     }
 
+    /// The old ID gets remembered while online, so the same link opens the
+    /// saved copy offline, when no catalog can follow the redirect.
+    @Test func staleLinkFindsSavedCopyOffline() async throws {
+        let library = InMemoryLibraryRepository()
+        let wantTo = try #require(try library.shelves().first { $0.system == .wantTo })
+        try library.save(dune.item, to: wantTo.id)
+        let stale = MediaID.openLibraryWork("OL893415W")
+        let online = ItemDetailViewModel(id: stale, catalog: StubCatalog(detail: dune), series: StubSeriesCatalog(), library: library)
+        await online.load()
+
+        let offline = ItemDetailViewModel(
+            id: stale, catalog: StubCatalog(error: URLError(.notConnectedToInternet)),
+            series: StubSeriesCatalog(), library: library
+        )
+        await offline.load()
+
+        #expect(offline.isShowingSavedCopy)
+        #expect(offline.libraryItem?.id == dune.id)
+    }
+
     /// A series lookup that failed (or was cut short) is tried again when
     /// the screen reappears, instead of hiding the row for good.
     @Test func failedSeriesLookupIsRetriedOnReturn() async throws {

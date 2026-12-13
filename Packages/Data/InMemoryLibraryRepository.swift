@@ -24,6 +24,8 @@ public final class InMemoryLibraryRepository: LibraryRepository {
         var shelfID: ShelfID
         var log: ReadingLog
         var addedAt: Date
+        /// Kept on the entry, like SwiftData's `aliasKeys`, so removing the item drops them.
+        var aliases: Set<MediaID> = []
     }
 
     private var storedShelves: [StoredShelf]
@@ -33,7 +35,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
     public init(now: @escaping () -> Date = { .now }) {
         self.now = now
         storedShelves = SystemShelf.allCases.enumerated().map { index, system in
-            StoredShelf(id: ShelfID(rawValue: UUID()), name: "", system: system, sortOrder: index)
+            StoredShelf(id: system.id, name: "", system: system, sortOrder: index)
         }
     }
 
@@ -52,7 +54,7 @@ public final class InMemoryLibraryRepository: LibraryRepository {
     }
 
     public func item(for id: MediaID) throws -> LibraryItem? {
-        entries[id].flatMap(item(from:))
+        (entries[id] ?? entries.values.first { $0.aliases.contains(id) }).flatMap(item(from:))
     }
 
     public func allItems() throws -> [LibraryItem] {
@@ -80,6 +82,11 @@ public final class InMemoryLibraryRepository: LibraryRepository {
 
     public func remove(_ id: MediaID) throws {
         entries[id] = nil
+    }
+
+    public func recordAlias(_ alias: MediaID, for id: MediaID) throws {
+        guard alias != id else { return }
+        entries[id]?.aliases.insert(alias)
     }
 
     public func updateLog(_ log: ReadingLog, for id: MediaID) throws {

@@ -22,6 +22,7 @@ final class FailingLibraryRepository: LibraryRepository {
     func remove(_ id: MediaID) throws { throw error }
     func restore(_ item: LibraryItem, to shelf: ShelfID) throws { throw error }
     func updateLog(_ log: ReadingLog, for id: MediaID) throws { throw error }
+    func recordAlias(_ alias: MediaID, for id: MediaID) throws { throw error }
     func createShelf(named name: String) throws -> ShelfSummary { throw error }
     func deleteShelf(_ id: ShelfID) throws { throw error }
 }

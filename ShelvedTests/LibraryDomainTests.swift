@@ -112,3 +112,14 @@ struct ReadingLogTests {
         #expect(ReadingLog(progressTotal: 0).validationErrors.count == 1)
     }
 }
+
+struct SystemShelfTests {
+    /// The fixed IDs are string literals; a typo would make `fixedID` fall
+    /// back to a random UUID and bring back per-device shelves.
+    @Test func fixedIDsAreStableAndDistinct() {
+        let ids = SystemShelf.allCases.map(\.id)
+        #expect(ids == SystemShelf.allCases.map(\.id))
+        #expect(Set(ids).count == SystemShelf.allCases.count)
+        #expect(SystemShelf.wantTo.id.rawValue.uuidString == "BD92BF61-B952-41DF-A999-835F36F9466A")
+    }
+}

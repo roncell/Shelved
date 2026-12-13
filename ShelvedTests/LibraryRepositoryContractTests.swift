@@ -43,6 +43,40 @@ struct LibraryRepositoryContractTests {
     }
 
     @Test(arguments: Implementation.allCases)
+    func aliasFindsTheSavedItem(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        let stale = MediaID.openLibraryWork("OL893415W")
+        try await library.save(dune, to: try await shelf(.wantTo, in: library).id)
+
+        try await library.recordAlias(stale, for: dune.id)
+
+        #expect(try await library.item(for: stale)?.id == dune.id)
+    }
+
+    @Test(arguments: Implementation.allCases)
+    func aliasGoesAwayWithItsItem(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        let stale = MediaID.openLibraryWork("OL893415W")
+        try await library.recordAlias(stale, for: dune.id)   // not saved yet: ignored
+        #expect(try await library.item(for: stale) == nil)
+
+        try await library.save(dune, to: try await shelf(.wantTo, in: library).id)
+        try await library.recordAlias(stale, for: dune.id)
+        try await library.remove(dune.id)
+
+        #expect(try await library.item(for: stale) == nil)
+    }
+
+    /// Same IDs on every device (and in previews), so synced libraries and shelf links agree.
+    @Test(arguments: Implementation.allCases)
+    func systemShelvesUseFixedIDs(_ implementation: Implementation) async throws {
+        let library = try implementation.make(now: now)
+        for system in SystemShelf.allCases {
+            #expect(try await shelf(system, in: library).id == system.id)
+        }
+    }
+
+    @Test(arguments: Implementation.allCases)
     func savingMovesAndSetsDates(_ implementation: Implementation) async throws {
         let library = try implementation.make(now: now)
         try await library.save(dune, to: shelf(.wantTo, in: library).id)

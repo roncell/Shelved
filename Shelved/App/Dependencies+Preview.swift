@@ -9,8 +9,9 @@ extension Dependencies {
     static func preview(
         catalog: any MediaCatalog = PreviewCatalog(),
         series: any SeriesCatalog = PreviewSeriesCatalog(),
-        library: any LibraryRepository = InMemoryLibraryRepository.preview()
+        library: any LibraryRepository = InMemoryLibraryRepository.preview(),
+        libraryIsTemporary: Bool = false
     ) -> Dependencies {
-        Dependencies(catalog: catalog, series: series, library: library)
+        Dependencies(catalog: catalog, series: series, library: library, libraryIsTemporary: libraryIsTemporary)
     }
 }

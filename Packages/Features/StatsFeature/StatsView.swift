@@ -157,15 +157,41 @@ private struct KindsChart: View {
     let kinds: [LibraryStats.KindCount]
 
     var body: some View {
-        Chart(kinds) { kind in
-            SectorMark(angle: .value("Items", kind.count), innerRadius: .ratio(0.6), angularInset: 2)
-                .foregroundStyle(by: .value("Kind", kind.kind.pluralName))
-                .accessibilityLabel(Text(kind.kind.pluralName))
-                .accessibilityValue(Text(kind.count, format: .number))
+        HStack(spacing: 16) {
+            Chart(kinds) { kind in
+                SectorMark(angle: .value("Items", kind.count), innerRadius: .ratio(0.6), angularInset: 2)
+                    .foregroundStyle(Self.color(for: kind.kind))
+                    .accessibilityLabel(Text(kind.kind.pluralName))
+                    .accessibilityValue(Text(kind.count, format: .number))
+            }
+            .frame(minHeight: 160)
+
+            // Our own legend: Charts draws its legend in the system secondary
+            // gray, which the accessibility audit flags as too low contrast.
+            // VoiceOver already reads each sector, so the legend is hidden from it.
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(kinds) { kind in
+                    Label {
+                        Text(kind.kind.pluralName)
+                    } icon: {
+                        Circle().fill(Self.color(for: kind.kind)).frame(width: 10, height: 10)
+                    }
+                }
+            }
+            .font(.subheadline)
+            .fixedSize()
+            .accessibilityHidden(true)
         }
-        .chartLegend(position: .trailing, alignment: .center)
-        .frame(minHeight: 160)
         .padding(.vertical, 8)
+    }
+
+    /// Fixed per kind, so a kind keeps its color whichever kinds are present.
+    static func color(for kind: MediaKind) -> Color {
+        switch kind {
+        case .book: .teal
+        case .film: .orange
+        case .show: .purple
+        }
     }
 }
 

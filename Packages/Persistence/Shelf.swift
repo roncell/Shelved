@@ -24,6 +24,7 @@ final class Shelf {
     var entries: [LibraryEntry]? = []
 
     init(name: String, system: SystemShelf?, sortOrder: Int) {
+        if let system { self.shelfID = system.id.rawValue }
         self.name = name
         self.systemKind = system?.rawValue
         self.sortOrder = sortOrder

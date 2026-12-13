@@ -1,6 +1,7 @@
 import Data
 import Foundation
 import Networking
+import os
 import Persistence
 import WidgetKit
 import WidgetSupport
@@ -34,18 +35,45 @@ extension Dependencies {
         let tmdb: any MediaCatalog = AppSecrets.tmdbReadAccessToken().map { TMDBCatalog(readAccessToken: $0) }
             ?? UnavailableCatalog(.notConfigured)
         let series = WikidataSeriesCatalog()
+        let (library, isTemporary) = openLibrary { try SwiftDataLibraryRepository.onDisk() }
         return Dependencies(
             catalog: CombinedCatalog(openLibrary: OpenLibraryCatalog(), tmdb: tmdb),
             series: series,
-            library: widgetSyncing(SwiftDataLibraryRepository.onDisk()),
+            // A temporary library must not reach the widget: its empty
+            // snapshot would replace the last good one.
+            library: isTemporary ? library : widgetSyncing(library),
             clearCaches: {
                 // Covers (AsyncImage) and API responses go through URLSession.shared's
                 // cache; series answers live in the catalog's own memory cache.
                 URLCache.shared.removeAllCachedResponses()
                 await series.clearCache()
-            }
+            },
+            libraryIsTemporary: isTemporary
         )
     }
+
+    /// Opens the saved library, or falls back to an empty in-memory one.
+    ///
+    /// The fallback keeps the app usable (search, browsing) and leaves the
+    /// file on disk untouched, so a later version with a fixed migration can
+    /// still open it. It used to be silent; now the flag lets the UI say that
+    /// nothing saved this launch will be kept.
+    static func openLibrary(
+        _ open: () throws -> any LibraryRepository
+    ) -> (library: any LibraryRepository, isTemporary: Bool) {
+        do {
+            return (try open(), false)
+        } catch {
+            logger.error("Couldn't open the library store: \(String(describing: error), privacy: .public)")
+            do {
+                return (try SwiftDataLibraryRepository.inMemory(), true)
+            } catch {
+                fatalError("Couldn't create even an in-memory library: \(error)")
+            }
+        }
+    }
+
+    private static let logger = Logger(subsystem: "com.rohansubramaniam.Shelved", category: "Dependencies")
 
     /// Wraps the library so the home screen widget follows it. Without the
     /// App Group (e.g. a build with no entitlements) the library works as usual.

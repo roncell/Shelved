@@ -18,7 +18,8 @@ public protocol LibraryRepository: AnyObject {
     func shelves() async throws -> [ShelfSummary]
     /// Most recently added first.
     func items(on shelf: ShelfID) async throws -> [LibraryItem]
-    /// nil if the item isn't in the library.
+    /// nil if the item isn't in the library. Also finds an item by an old
+    /// ID recorded with `recordAlias(_:for:)`; the result carries its current ID.
     func item(for id: MediaID) async throws -> LibraryItem?
     /// Everything saved, on every shelf, most recently added first.
     /// For screens that summarize the whole library: Home, Stats, export.
@@ -31,6 +32,10 @@ public protocol LibraryRepository: AnyObject {
     /// Removes the item and its rating, review, and progress. No-op if not saved.
     func remove(_ id: MediaID) async throws
     func updateLog(_ log: ReadingLog, for id: MediaID) async throws
+    /// Remembers that `alias` (an old, merged ID) now means the saved item
+    /// `id`, so `item(for: alias)` finds it without asking the catalog, e.g.
+    /// offline. No-op if `id` isn't saved or the two are equal.
+    func recordAlias(_ alias: MediaID, for id: MediaID) async throws
     /// Writes an item exactly as given (snapshot, log, date added) onto a
     /// shelf, for importing a backup. Unlike `save`, no dates are filled in:
     /// the archive already has the user's real ones. Replaces any existing entry.

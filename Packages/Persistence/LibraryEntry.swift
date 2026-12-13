@@ -11,6 +11,9 @@ import SwiftData
 final class LibraryEntry {
     /// `MediaID.storageKey`, e.g. "openlibrary:work:OL893414W".
     var mediaKey = ""
+    /// Old IDs that redirect to this item (`MediaID.storageKey`s), so links
+    /// carrying them find it offline. See `LibraryRepository.recordAlias`.
+    var aliasKeys: [String] = []
 
     // Snapshot, so shelves render offline.
     var kindRaw = MediaKind.book.rawValue

@@ -93,6 +93,7 @@ final class ItemDetailViewModel {
         guard let detail = state.value else { return }
         do {
             libraryItem = try await library.save(detail.item, to: shelfID)
+            await rememberRedirect()
             shelves = try await library.shelves()
         } catch {
             actionError = error.userMessage
@@ -110,6 +111,15 @@ final class ItemDetailViewModel {
         }
     }
 
+    /// Opened by an old ID that the catalog redirected: tell the library, so
+    /// the next visit through the same link finds the saved copy offline,
+    /// when there's no catalog to follow the redirect.
+    private func rememberRedirect() async {
+        guard !isShowingSavedCopy, let currentID = state.value?.id, currentID != id, libraryItem != nil else { return }
+        // Best effort: without it, only offline visits by the old ID miss.
+        try? await library.recordAlias(id, for: currentID)
+    }
+
     private func refreshLibrary() async {
         // Look up by the loaded detail's ID: the catalog may have followed a
         // redirect, and saved items always use the canonical ID.
@@ -117,6 +127,7 @@ final class ItemDetailViewModel {
         // Read separately, so one failing doesn't leave the other stale.
         do {
             libraryItem = try await library.item(for: currentID)
+            await rememberRedirect()
         } catch {
             libraryItem = nil
             actionError = error.userMessage

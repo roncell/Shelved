@@ -23,16 +23,21 @@ final class Dependencies {
     /// Settings → Clear Cache. A closure because what's cached is decided
     /// here, where the concrete types are known.
     let clearCaches: @MainActor () async -> Void
+    /// True when the saved library wouldn't open and `library` is an empty
+    /// stand-in that forgets everything on quit. `RootTabView` warns the user.
+    let libraryIsTemporary: Bool
 
     init(
         catalog: any MediaCatalog,
         series: any SeriesCatalog,
         library: any LibraryRepository,
-        clearCaches: @escaping @MainActor () async -> Void = {}
+        clearCaches: @escaping @MainActor () async -> Void = {},
+        libraryIsTemporary: Bool = false
     ) {
         self.catalog = catalog
         self.series = series
         self.library = library
         self.clearCaches = clearCaches
+        self.libraryIsTemporary = libraryIsTemporary
     }
 }

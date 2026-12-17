@@ -24,24 +24,27 @@ nonisolated enum OpenLibraryAPI {
         ])
     }
 
-    /// Turns the last word into a prefix match so results appear while typing:
-    ///   "du"        → "du*"          (matches Dune, Dubliners…)
-    ///   "frank her" → "frank her*"
+    /// Also matches the last word as a prefix, so results appear while typing:
+    ///   "dun"       → "(dun OR dun*)"    (finds Dune before the word is finished)
+    ///   "frank her" → "frank (her OR her*)"
     ///
-    /// Open Library matches whole words by default, so "du" alone would only
-    /// find titles containing the word "du". Only the last word gets `*`,
-    /// because earlier words are already complete.
+    /// Open Library matches whole words, so "dun" alone would only find the
+    /// word "dun". But a wildcard on its own switches off relevance ranking:
+    /// every match scores the same and the most popular books win, which put
+    /// Jane Eyre above Dune for "dune*". Keeping the exact word next to the
+    /// wildcard restores ranking for finished words.
     ///
-    /// Left unchanged when the last word is a single character (a one-letter
-    /// prefix matches nearly everything and is slow), or when it ends in
+    /// Left unchanged when the last word is shorter than three characters
+    /// (Open Library times out on wildcards as broad as "du*"), or ends in
     /// punctuation like `"` or `*` (the user is writing their own query syntax).
     static func prefixQuery(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let lastWord = trimmed.split(separator: " ").last,
-              lastWord.count >= 2,
+              lastWord.count >= 3,
               lastWord.last?.isLetter == true || lastWord.last?.isNumber == true
         else { return trimmed }
-        return trimmed + "*"
+        let rest = trimmed.dropLast(lastWord.count)
+        return "\(rest)(\(lastWord) OR \(lastWord)*)"
     }
 
     /// GET /search.json?q=author_key:OL79034A&page=1&limit=20

@@ -6,11 +6,11 @@ import Testing
 
 struct OpenLibraryAPITests {
     @Test(arguments: [
-        ("du", "du*"),
-        ("dune", "dune*"),
-        ("frank her", "frank her*"),
-        ("  du  ", "du*"),          // trims first
-        ("d", "d"),                 // one letter: too broad, leave as is
+        ("dun", "(dun OR dun*)"),
+        ("dune", "(dune OR dune*)"),   // exact word kept, so Dune ranks first
+        ("frank her", "frank (her OR her*)"),
+        ("  dun  ", "(dun OR dun*)"),  // trims first
+        ("du", "du"),                  // two letters: too broad, Open Library times out
         ("frank h", "frank h"),
         ("\"dune\"", "\"dune\""),   // user's own exact-phrase syntax
         ("dun*", "dun*"),           // already a wildcard
@@ -21,10 +21,10 @@ struct OpenLibraryAPITests {
     }
 
     @Test func searchEndpointSendsPrefixQuery() throws {
-        let url = try OpenLibraryAPI.search(query: "du", page: 2, limit: 20).makeURL()
+        let url = try OpenLibraryAPI.search(query: "dune", page: 2, limit: 20).makeURL()
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
-        #expect(items.first { $0.name == "q" }?.value == "du*")
+        #expect(items.first { $0.name == "q" }?.value == "(dune OR dune*)")
         #expect(items.first { $0.name == "page" }?.value == "2")
     }
 

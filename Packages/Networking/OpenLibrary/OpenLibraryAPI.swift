@@ -24,9 +24,12 @@ nonisolated enum OpenLibraryAPI {
         ])
     }
 
+    /// See `prefixQuery`.
+    static let minimumPrefixLength = 4
+
     /// Also matches the last word as a prefix, so results appear while typing:
-    ///   "dun"       → "(dun OR dun*)"    (finds Dune before the word is finished)
-    ///   "frank her" → "frank (her OR her*)"
+    ///   "prid"        → "(prid OR prid*)"    (finds Pride and Prejudice mid-word)
+    ///   "frank herb"  → "frank (herb OR herb*)"
     ///
     /// Open Library matches whole words, so "dun" alone would only find the
     /// word "dun". But a wildcard on its own switches off relevance ranking:
@@ -34,13 +37,15 @@ nonisolated enum OpenLibraryAPI {
     /// Jane Eyre above Dune for "dune*". Keeping the exact word next to the
     /// wildcard restores ranking for finished words.
     ///
-    /// Left unchanged when the last word is shorter than three characters
-    /// (Open Library times out on wildcards as broad as "du*"), or ends in
-    /// punctuation like `"` or `*` (the user is writing their own query syntax).
+    /// Left unchanged when the last word is shorter than four characters, or
+    /// ends in punctuation like `"` or `*` (the user is writing their own
+    /// query syntax). Short wildcards match too many words: "pri*" makes Open
+    /// Library give up after 11 s with a 503, where "prid*" answers in ~3 s.
+    /// Shorter words are still searched as whole words, so "It" finds It.
     static func prefixQuery(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let lastWord = trimmed.split(separator: " ").last,
-              lastWord.count >= 3,
+              lastWord.count >= minimumPrefixLength,
               lastWord.last?.isLetter == true || lastWord.last?.isNumber == true
         else { return trimmed }
         let rest = trimmed.dropLast(lastWord.count)

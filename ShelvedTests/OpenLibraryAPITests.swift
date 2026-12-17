@@ -6,11 +6,12 @@ import Testing
 
 struct OpenLibraryAPITests {
     @Test(arguments: [
-        ("dun", "(dun OR dun*)"),
+        ("prid", "(prid OR prid*)"),
         ("dune", "(dune OR dune*)"),   // exact word kept, so Dune ranks first
-        ("frank her", "frank (her OR her*)"),
-        ("  dun  ", "(dun OR dun*)"),  // trims first
-        ("du", "du"),                  // two letters: too broad, Open Library times out
+        ("frank herb", "frank (herb OR herb*)"),
+        ("  prid  ", "(prid OR prid*)"),  // trims first
+        ("pri", "pri"),                // three letters: too broad, Open Library times out
+        ("frank her", "frank her"),
         ("frank h", "frank h"),
         ("\"dune\"", "\"dune\""),   // user's own exact-phrase syntax
         ("dun*", "dun*"),           // already a wildcard
